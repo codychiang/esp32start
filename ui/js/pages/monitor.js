@@ -1,7 +1,7 @@
 import { api } from '../api.js';
 import { on } from '../bus.js';
 import { icon } from '../icons.js';
-import { $, $$, el, esc, toast, fmtBytes } from '../ui.js';
+import { $, $$, el, esc, toast, fmtBytes, confirmBox } from '../ui.js';
 import { hintCard } from '../tasks.js';
 import { state, board, refreshBoards, subscribe } from '../state.js';
 import { go } from '../router.js';
@@ -10,6 +10,16 @@ const BAUDS = [9600, 57600, 74880, 115200, 230400, 460800, 921600, 1500000, 2000
 
 export const mon = { open: false, port: null };
 // 连线状态在模组载入时就开始追踪 (不论监视器页面有没有打开过), 其他页面才能正确判断
+// 当机进入 GDB Stub (固件选了「当机时进入 GDB Stub」) → 提示用 GDB 连上
+let stubAsked = 0;
+on('monitor.gdbstub', async () => {
+  if (Date.now() - stubAsked < 5000) return;
+  stubAsked = Date.now();
+  if (await confirmBox('程序停在 GDB Stub', '板子当机后停在 GDB Stub，正在等待除错器。要用 GDB 连上检查调用堆栈与变数吗？<br>(结束除错后程序会继续 / 依当机处理重启)', { okText: '开始检查' })) {
+    go('debug', { iface: 'gdbstub', autostart: 1 });
+  }
+});
+
 on('monitor.status', (s) => {
   mon.open = !!s.open || s.state === 'reconnecting';
   mon.port = s.port;

@@ -68,6 +68,15 @@ CHOICES = {
             "USB-Serial-JTAG": "CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG",
         },
     },
+    "panic": {
+        "label": "当机时的处理",
+        "help": "选「进入 GDB Stub」时，当机会停在当下，ChipForge 监视器会提示用 GDB 连上检查变数与调用堆栈。",
+        "options": {
+            "印出并重启 (默认)": "CONFIG_ESP_SYSTEM_PANIC_PRINT_REBOOT",
+            "印出并停住": "CONFIG_ESP_SYSTEM_PANIC_PRINT_HALT",
+            "进入 GDB Stub": "CONFIG_ESP_SYSTEM_PANIC_GDBSTUB",
+        },
+    },
     "optimization": {
         "label": "编译最佳化",
         "help": "除错时用 Debug (-Og) 方便 GDB 单步；正式版用 Size 或 Performance。",
@@ -82,6 +91,8 @@ CHOICES = {
 BOOLS = {
     "psram": {"label": "启用 PSRAM", "key": "CONFIG_SPIRAM", "help": "AI 语音 (ESP-SR) 必须启用。"},
     "wdt_panic": {"label": "看门狗超时时重启", "key": "CONFIG_ESP_TASK_WDT_PANIC", "help": "开发时可关闭以便观察。"},
+    "gdbstub_runtime": {"label": "GDB Stub 执行中除错", "key": "CONFIG_ESP_SYSTEM_GDBSTUB_RUNTIME",
+                        "help": "不用 JTAG，只用 UART 就能暂停、设断点 (2 个)、单步。主控台须为 UART0；开启后当机处理固定为 GDB Stub，UART 输入会交给 GDB Stub。"},
     "coredump_flash": {"label": "Core dump 存到 Flash", "key": "CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH", "help": "崩溃资料保存下来事后分析 (需要 coredump 分区)。"},
 }
 
@@ -131,6 +142,10 @@ def write(name: str, choices: dict, bools: dict) -> dict:
         b = BOOLS.get(bid)
         if b:
             touched[b["key"]] = "y" if val else "n"
+    if touched.get("CONFIG_ESP_SYSTEM_GDBSTUB_RUNTIME") == "y":
+        # 执行中 GDB Stub 与「印出并重启/停住」互斥 (Kconfig depends on !GDBSTUB_RUNTIME)
+        for key in CHOICES["panic"]["options"].values():
+            touched[key] = "y" if key.endswith("PANIC_GDBSTUB") else None
     keep = []
     for line in lines:
         m = LINE_RE.match(line.strip())

@@ -148,6 +148,20 @@ class SerialMonitor:
                 if self._log_fh:
                     self._log_fh.write(raw_text)
                 self._scan(text)
+                if b"$T" in text_bytes or b"$S" in text_bytes or self._stub_tail:
+                    self._check_stub(text_bytes)
+
+    _stub_tail = b""
+
+    def _check_stub(self, data: bytes) -> None:
+        """侦测 GDB Stub 停止回报 ($T..#xx)，可能被切在两次读取之间."""
+        from .jtag_debug import is_stop_packet  # noqa: PLC0415
+
+        buf = self._stub_tail + data
+        self._stub_tail = buf[-16:] if b"$" in buf[-16:] else b""
+        if is_stop_packet(buf):
+            self._stub_tail = b""
+            bus.emit("monitor.gdbstub", {"port": self.port})
 
     # ------------------------------------------------ 遥测 (cf_telemetry 元件)
     def _filter_telemetry(self, text: str) -> str:

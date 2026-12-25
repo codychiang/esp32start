@@ -447,3 +447,13 @@ def test_jtag_openocd_args():
     assert iface_notes("esp32s3", "builtin") == []
     assert any("eFuse" in n for n in iface_notes("esp32s3", "ch347"))
     assert any("GPIO13" in n for n in iface_notes("esp32", "ch347"))
+
+
+def test_gdbstub_helpers():
+    from app.core.jtag_debug import gdb_serial_port, is_stop_packet
+
+    assert gdb_serial_port("COM5") == "COM5" and gdb_serial_port("COM12") == "\\\\.\\COM12"
+    pk = b"T05"
+    assert is_stop_packet(b"log...$T05#%02x more" % (sum(pk) & 0xFF))
+    assert not is_stop_packet(b"$T05#00")
+    assert not is_stop_packet(b"price $T is #12")

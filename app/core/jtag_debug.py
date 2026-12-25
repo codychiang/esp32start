@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import threading
 import time
@@ -29,7 +30,27 @@ INTERFACES = {
     "esp-prog": "ESP-Prog / FT2232 外接 JTAG",
     "ch347": "WCH CH347 外接 JTAG",
     "bridge": "S2/S3 当除错器 (esp-usb-bridge)",
+    "gdbstub": "串口 GDB Stub (不需 JTAG，只用 UART)",
 }
+
+GDB_CONTINUE = b"+$c#63"  # 结束 GDB 后让 stub 继续执行 (同 idf monitor)
+STOP_PACKET_RE = re.compile(rb"\$([TS][0-9a-fA-F]{2}[^#]*)#([0-9a-fA-F]{2})")
+
+
+def is_stop_packet(data: bytes) -> bool:
+    """data 中是否有 checksum 正确的 GDB stop 回报 ($T05...#xx / $S05#xx)."""
+    for m in STOP_PACKET_RE.finditer(data):
+        if sum(m.group(1)) & 0xFF == int(m.group(2), 16):
+            return True
+    return False
+
+
+def gdb_serial_port(port: str) -> str:
+    """Windows 上 COM10 以上要写成 \\\\.\\COM10 给 GDB."""
+    up = port.upper()
+    if up.startswith("COM") and up[3:].isdigit() and int(up[3:]) >= 10:
+        return "\\\\.\\" + up
+    return port
 
 # 外接 JTAG 接线 (除错器 → 目标芯片 GPIO)
 JTAG_PINS = {
@@ -75,6 +96,12 @@ def iface_notes(target: str, iface: str) -> list[str]:
     """外接 JTAG 的接线与注意事项 (给 UI 与日志)."""
     if iface == "builtin":
         return []
+    if iface == "gdbstub":
+        return [
+            "固件需开启「常用设置 → GDB Stub 执行中除错」(CONFIG_ESP_SYSTEM_GDBSTUB_RUNTIME)，并且主控台是 UART0 (USB-Serial-JTAG 主控台不支持执行中中断)。",
+            "使用开发板设定的串口与波特率；监视器会暂时关闭。",
+            "限制：只有 2 个硬件断点、无法重置、程序当掉或关中断时连不上；暂停期间 Wi-Fi/BLE 可能断线。",
+        ]
     notes = []
     pins = JTAG_PINS.get(target)
     if pins:
@@ -102,6 +129,8 @@ class JtagDebugger:
         self.elf: Path | None = None
         self.breakpoints: dict[str, dict] = {}
         self._oocd_ready = threading.Event()
+        self.stub_port: str | None = None
+        self.stub_baud = 115200
 
     # ------------------------------------------------------- 启动 / 停止
     def start(self, name: str, iface: str = "builtin", break_at_main: bool = True, safe: bool = False) -> dict:
@@ -119,6 +148,8 @@ class JtagDebugger:
         gdb = idf_env.find_toolchain_bin(target, "gdb", env)
         if not oocd or not gdb:
             return {"ok": False, "error": "找不到 OpenOCD 或 GDB，请到环境诊断修复工具链"}
+        if iface == "gdbstub":
+            return self._start_gdbstub(name, elf, env, gdb)
         try:
             args = openocd_args(target, iface, safe)
         except ValueError as e:
@@ -165,7 +196,79 @@ class JtagDebugger:
         self._set_state("running")
         return {"ok": True}
 
+    def _start_gdbstub(self, name: str, elf: Path, env: dict, gdb: str) -> dict:
+        import serial  # noqa: PLC0415
+
+        from .serial_monitor import monitor  # noqa: PLC0415
+
+        b = config.active_board()
+        port, baud = b.get("port"), int(b.get("baud") or 115200)
+        if not port:
+            return {"ok": False, "error": "请先在顶部选择开发板的串口"}
+        monitor.release(port)
+        self.project, self.elf, self.stub_port, self.stub_baud = name, elf, port, baud
+        self._set_state("starting")
+        bus.emit("jtag.log", {"src": "gdb", "line": f"ℹ 透过 {port} @ {baud} 送出 Ctrl+C，等待 GDB Stub 回应…"})
+        try:
+            ser = serial.Serial()
+            ser.port, ser.baudrate, ser.timeout = port, baud, 0.2
+            ser.dtr = ser.rts = False  # 不要触发自动重置电路
+            ser.open()
+        except (serial.SerialException, OSError) as e:
+            self._set_state("idle")
+            return {"ok": False, "error": f"无法开启 {port}：{e}"}
+        got = bytearray()
+        try:
+            ser.reset_input_buffer()
+            for _ in range(3):
+                ser.write(b"\x03")  # 执行中 stub: Ctrl+C 中断
+                time.sleep(0.15)
+                ser.write(b"$?#3f")  # 当机 stub (panic): 询问停止原因
+                end = time.time() + 1.5
+                while time.time() < end:
+                    got += ser.read(256)
+                    if is_stop_packet(bytes(got)):
+                        break
+                if is_stop_packet(bytes(got)):
+                    break
+        finally:
+            ser.close()
+        if not is_stop_packet(bytes(got)):
+            self._set_state("idle")
+            return {"ok": False, "error": "板子没有回应 GDB Stub。请确认：① 常用设置已开启「GDB Stub 执行中除错」并重新烧录 ② 主控台是 UART0 ③ 串口与波特率正确 ④ 程序正在执行 (没有当掉)。"}
+        bus.emit("jtag.log", {"src": "gdb", "line": "✔ GDB Stub 已暂停程序，启动 GDB…"})
+        self.gdb = subprocess.Popen(
+            [gdb, "--nx", "--quiet", "--interpreter=mi3", str(elf)],
+            env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, creationflags=CREATE_NO_WINDOW,
+        )
+        threading.Thread(target=self._gdb_reader, daemon=True).start()
+        for c in (
+            "-gdb-set mi-async on",
+            "-gdb-set pagination off",
+            "-gdb-set confirm off",
+            f'-interpreter-exec console "set serial baud {baud}"',
+            "-gdb-set remotetimeout 10",
+            '-target-select remote "' + gdb_serial_port(port).replace("\\", "\\\\") + '"',  # MI c-string 需跳脱反斜线
+        ):
+            r = self.cmd(c, timeout=25)
+            if r.get("message") == "error":
+                bus.emit("jtag.log", {"src": "gdb", "line": f"✖ {c}: {r.get('payload')}"})
+                if c.startswith("-target-select"):
+                    self.stop()
+                    return {"ok": False, "error": f"GDB 连不上 {port}：{(r.get('payload') or {}).get('msg', '')}"}
+        for bp in list(self.breakpoints.values()):
+            self.cmd(f'-break-insert "{bp["file"]}:{bp["line"]}"')
+        frame = (self.cmd("-stack-info-frame").get("payload") or {}).get("frame") or {}
+        self._set_state("stopped", {"reason": "signal-received", "frame": _frame(frame)})
+        threading.Thread(target=self._after_stop, args=(frame,), daemon=True).start()
+        return {"ok": True, "note": "已暂停在 Ctrl+C 当下的位置，可设断点后按「继续」。"}
+
+    @property
+    def is_stub(self) -> bool:
+        return bool(getattr(self, "stub_port", None)) and self.oocd is None and self.gdb is not None
+
     def stop(self) -> None:
+        stub_port = getattr(self, "stub_port", None) if self.oocd is None else None
         if self.gdb:
             try:
                 self._send("-gdb-exit")
@@ -175,8 +278,26 @@ class JtagDebugger:
         if self.oocd:
             kill_tree(self.oocd.pid)
         self.gdb = self.oocd = None
+        if stub_port:
+            self._resume_stub(stub_port)
+        self.stub_port = None
         if self.state != "idle":
             self._set_state("idle")
+
+    def _resume_stub(self, port: str) -> None:
+        """GDB 结束后 stub 仍停着, 送 continue 让程序继续 (同 idf monitor)."""
+        import serial  # noqa: PLC0415
+
+        time.sleep(0.3)
+        try:
+            ser = serial.Serial()
+            ser.port, ser.baudrate = port, getattr(self, "stub_baud", 115200)
+            ser.dtr = ser.rts = False
+            ser.open()
+            ser.write(GDB_CONTINUE)
+            ser.close()
+        except (serial.SerialException, OSError):
+            pass
 
     def _set_state(self, s: str, extra: dict | None = None) -> None:
         self.state = s
@@ -267,6 +388,8 @@ class JtagDebugger:
         }
         if action not in m:
             return {"ok": False}
+        if action == "reset" and self.is_stub:
+            return {"ok": False, "error": "GDB Stub 模式无法重置板子，请按板子上的 RST 后重新开始除错"}
         r = self.cmd(m[action])
         if action == "reset":
             self.cmd('-interpreter-exec console "maintenance flush register-cache"')

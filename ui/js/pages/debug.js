@@ -68,9 +68,13 @@ export default {
     this.renderNote();
     this.setState({ state: st.state });
   },
-  async show() {
+  async show(params = {}) {
     const p = state.activeProject;
     if (!p) return;
+    if (params.iface && $('#dg-iface', this.box)) {
+      $('#dg-iface', this.box).value = params.iface; this.renderNote();
+      if (params.autostart && this.dbgState === 'idle') setTimeout(() => this.toggle(), 50);
+    }
     const files = await api.jtag_sources(p);
     const sel = $('#dg-files', this.box);
     sel.innerHTML = (files || []).map((f) => `<option value="${esc(f)}">${esc(f.split('/').slice(-2).join('/'))}</option>`).join('');
@@ -92,13 +96,14 @@ export default {
     $('#dg-start', this.box).disabled = true;
     const r = await api.jtag_start(p, $('#dg-iface', this.box).value, $('#dg-main', this.box).checked, $('#dg-safe', this.box).checked);
     $('#dg-start', this.box).disabled = false;
-    if (r.ok === false) toast(r.error, 'err', '无法启动除错');
+    if (r.ok === false) toast(r.error, 'err', '无法启动除错', 9000);
+    else if (r.note) toast(r.note, 'ok');
   },
 
   async control(c) {
     if (this.dbgState === 'idle') return;
     const r = await api.jtag_control(c);
-    if (r.ok === false) toast('指令失败', 'warn');
+    if (r.ok === false) toast(r.error || '指令失败', 'warn');
   },
 
   setState(s) {
