@@ -22,6 +22,7 @@ from .core import (
     device,
     diagnostics,
     docs,
+    drivers,
     error_kb,
     fileshell,
     ide,
@@ -453,6 +454,15 @@ class Api:
     @safe
     def toolbox_backup(self, port: str, label: str = "flash-backup"):
         return toolbox.backup(port, label)
+
+    # ================================================================ USB 驱动
+    @safe
+    def drivers_status(self):
+        return drivers.status()
+
+    @safe
+    def drivers_install(self, kinds: list):
+        return drivers.install(kinds)
 
     # ================================================================ 板子改造精灵
     @safe

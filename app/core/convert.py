@@ -121,9 +121,11 @@ def classify(items: list[dict]) -> list[dict]:
 
 
 def scan() -> dict:
+    from . import drivers  # noqa: PLC0415
+
     devs = classify(_pnp_usb())
     ready = next((d for d in devs if d["kind"] == "esp_usb_jtag" and d["ports"]), None)
-    return {"devices": devs, "ready": ready, "has_dap": any(d["kind"] == "dap" for d in devs)}
+    return {"devices": devs, "ready": ready, "has_dap": any(d["kind"] == "dap" for d in devs), "drivers": drivers.status()["checks"]}
 
 
 def _flash_label(size: str | None) -> str | None:

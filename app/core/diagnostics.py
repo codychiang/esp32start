@@ -106,7 +106,13 @@ def _serial_checks() -> list[dict]:
     else:
         desc = "; ".join(f"{p['port']} {p['chip'] or ''} {p['description']}" for p in plist)
         out.append(_c("ports", "串口", "ok" if esp else "warn", desc, group="开发板"))
-    probs = ports.problem_devices()
+    from . import drivers  # noqa: PLC0415
+
+    for dc in drivers.status()["checks"]:
+        f = dc["fix"]
+        fx = None if not f else ({"type": "action", "action": "driver:" + f["kind"], "label": f["label"]} if f["type"] == "install" else f)
+        out.append(_c("drv-" + dc["id"], dc["title"], "ok" if dc["ok"] else ("warn" if dc["id"] == "esp-jtag" else "error"), dc["detail"], fx, "开发板"))
+    probs = [p for p in ports.problem_devices() if not re.search(r"VID_(303A&PID_1001|10C4|0403|1A86&PID_(7523|55D3|55D4))", p["device_id"])]
     for pr in probs:
         out.append(_c("driver", f"驱动: {pr['name']}", "error", f"装置有问题 (代码 {pr['code']})" + (" — 这是 USB-JTAG 介面" if pr["is_jtag_interface"] else ""),
                       {"type": "link", "url": pr["link"], "label": "下载驱动"} if pr.get("link") else None, "开发板"))
@@ -143,6 +149,10 @@ def fix(action: str) -> dict:
         targets = targets + [board_target]
     if action == "enable_longpaths":
         return {"ok": installer.enable_long_paths()}
+    if action.startswith("driver:"):
+        from . import drivers  # noqa: PLC0415
+
+        return drivers.install(action.split(":", 1)[1].split(","))
     if not version:
         return {"ok": False, "error": "尚未安装 ESP-IDF"}
     if action == "fix_tools":

@@ -25,3 +25,4 @@ exports/
 
 # 测试 / 发行暂存
 *.spec.bak
+tools/idf-env/

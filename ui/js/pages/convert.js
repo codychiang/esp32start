@@ -78,11 +78,13 @@ export default {
         <div>
           <h5>目前侦测到的 USB 装置 <span class="muted small" id="cv-tick"></span></h5>
           <div id="cv-devs"><div class="skel" style="height:42px"></div></div>
+          <h5 style="margin-top:14px">驱动</h5>
+          <div id="cv-drv" class="small muted">进入下载模式后会自动检查：串口用 Windows 内建驱动；JTAG 除错需要另外安装 WinUSB 驱动 (可一键安装)。</div>
         </div>
       </div>
       <div class="btn-row" style="margin-top:16px"><span class="grow"></span><button class="btn btn-primary" id="cv-next" disabled>下一步 ${icon('arrow', 'sm')}</button></div>`;
     $('#cv-next', c).onclick = () => this.goStep('chip');
-    this.wasReady = false;
+    this.wasReady = false; this.drvKey = null;
     this.startPoll();
   },
   startPoll() {
@@ -108,6 +110,7 @@ export default {
     }).join('') : '<div class="muted small" style="padding:10px 0">没有看到 ESP 相关装置。请插上板子 (确认 USB 线可以传资料)。</div>')
       + (others ? `<div class="muted small" style="margin-top:6px">另有 ${others} 个与 ESP 无关的 USB 装置 (键鼠、蓝牙等) 已隐藏</div>` : '');
     $('#cv-tick', this.box).textContent = '· 每秒自动更新';
+    this.renderDrivers(r.drivers || []);
     const ready = r.ready;
     const btn = $('#cv-next', this.box);
     if (btn) btn.disabled = !ready;
@@ -116,6 +119,27 @@ export default {
       if (!this.wasReady) { sound.play('connect'); toast(`找到了！${ready.ports[0]} 可以烧录`, 'ok', '已进入下载模式'); }
     }
     this.wasReady = !!ready;
+  },
+
+  renderDrivers(checks) {
+    const box = $('#cv-drv', this.box);
+    if (!box || this.installing) return;
+    const key = JSON.stringify(checks.map((c) => [c.id, c.ok]));
+    if (key === this.drvKey) return;
+    this.drvKey = key;
+    if (!checks.length) return;
+    box.classList.remove('muted');
+    box.innerHTML = checks.map((c, i) => `<div class="check-row"><span class="dot ${c.ok ? 'ok' : c.id === 'esp-jtag' ? 'warn' : 'err'}"></span>
+      <div class="grow"><b>${esc(c.title)}</b><div class="muted small">${esc(c.detail)}</div></div>
+      ${c.fix ? `<button class="btn btn-sm ${c.id === 'esp-jtag' ? '' : 'btn-primary'}" data-fix="${i}">${esc(c.fix.label)}</button>` : ''}</div>`).join('');
+    $$('[data-fix]', box).forEach((b) => (b.onclick = async () => {
+      const f = checks[b.dataset.fix].fix;
+      if (f.type === 'link') return api.open_url(f.url);
+      this.installing = true; b.disabled = true; b.textContent = '安装中… (请按 UAC 的「是」)';
+      const d = await follow(await api.drivers_install([f.kind]), {});
+      this.installing = false; this.drvKey = null;
+      toast(d.status === 'ok' ? '驱动安装完成。若仍显示未安装，请拔插一次 USB。' : (d.error || '驱动安装失败'), d.status === 'ok' ? 'ok' : 'err');
+    }));
   },
 
   // ------------------------------------------------------------ 2. 芯片

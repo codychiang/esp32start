@@ -471,3 +471,17 @@ def test_convert_classify():
     kinds = [d["kind"] for d in convert.classify(items)]
     assert kinds == ["esp_usb_jtag", "dap", "esp_app"]
     assert convert._flash_label("8MB") == "8MB" and convert._flash_label("?") is None
+
+
+def test_driver_status(monkeypatch):
+    from app.core import drivers
+
+    items = [
+        {"Name": "USB 序列裝置", "DeviceID": "USB\\VID_303A&PID_1001&MI_00\\a", "Service": "usbser", "ConfigManagerErrorCode": 0},
+        {"Name": "USB JTAG/serial debug unit", "DeviceID": "USB\\VID_303A&PID_1001&MI_02\\b", "Service": "", "ConfigManagerErrorCode": 28},
+        {"Name": "USB-SERIAL CH340", "DeviceID": "USB\\VID_1A86&PID_7523\\c", "Service": "", "ConfigManagerErrorCode": 28},
+    ]
+    monkeypatch.setattr(drivers, "_usb_items", lambda: items)
+    st = {c["id"]: c for c in drivers.status()["checks"]}
+    assert st["esp-serial"]["ok"] and not st["esp-jtag"]["ok"] and st["esp-jtag"]["fix"]["kind"] == "espressif"
+    assert st["wch-7523"]["fix"]["type"] == "link"

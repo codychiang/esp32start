@@ -13,6 +13,9 @@
    DAP 固件会占用 USB，所以要先让芯片进入下载模式。拔掉 USB，按住板子上的一颗按键，插上 USB 后放开；两颗按键轮流试。
    页面每秒侦测一次，出现绿色的「ESP 内置 USB-JTAG / 下载模式 (303A:1001)」就是成功了。
    两颗按键都不是 BOOT 时：把模组的 IO0 短接到 GND 再插 USB。ESP32-S3-WROOM-1 的 IO0 是第 27 脚。
+   **驱动**：进入下载模式后，页面会自动检查驱动。
+   - 串口 (烧录、监视器) 用 Windows 10/11 内建驱动，不用另外装。
+   - JTAG 除错用的介面需要 WinUSB 驱动，按「安装 JTAG 驱动」即可。它用的是乐鑫官方的 `idf-env driver install --espressif`，Windows 会跳出 UAC，请按「是」。不装也能烧录，只有 JTAG 除错才需要。
 2. **读取芯片**：确认是 ESP32-S3，并读出 Flash、PSRAM 与 MAC。
 3. **备份原固件**：读出整片 Flash 存到 `backups/daplink-original-<MAC>-<时间>.bin`。
 4. **建立开发板并烧录**，会自动完成：
