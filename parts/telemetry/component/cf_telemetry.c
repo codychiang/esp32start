@@ -7,6 +7,8 @@
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "esp_memory_utils.h"
+#include "soc/soc.h"
+#include "soc/gpio_reg.h"
 #include "esp_wifi.h"
 #include "sdkconfig.h"
 #if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
@@ -62,6 +64,22 @@ static void task(void *arg)
         for (int i = 0; i < n; i++) { prev[i].num = cur[i].xTaskNumber; prev[i].rt = cur[i].ulRunTimeCounter; }
         prev_total = total;
 #endif
+#ifdef GPIO_IN_REG
+        /* GPIO 即时状态: 输入电平 / 输出值 / 输出致能 (各两个 32 位元暂存器) */
+        uint32_t in1 = 0, out1 = 0, oe1 = 0;
+#ifdef GPIO_IN1_REG
+        in1 = REG_READ(GPIO_IN1_REG);
+#endif
+#ifdef GPIO_OUT1_REG
+        out1 = REG_READ(GPIO_OUT1_REG);
+#endif
+#ifdef GPIO_ENABLE1_REG
+        oe1 = REG_READ(GPIO_ENABLE1_REG);
+#endif
+        printf(",\"gpio\":{\"in\":[%lu,%lu],\"out\":[%lu,%lu],\"oe\":[%lu,%lu]}",
+               (unsigned long)REG_READ(GPIO_IN_REG), (unsigned long)in1, (unsigned long)REG_READ(GPIO_OUT_REG), (unsigned long)out1,
+               (unsigned long)REG_READ(GPIO_ENABLE_REG), (unsigned long)oe1);
+#endif
         if (esp_wifi_sta_get_ap_info) {
             wifi_ap_record_t ap;
             if (esp_wifi_sta_get_ap_info(&ap) == ESP_OK) {
@@ -103,9 +121,30 @@ void cf_telemetry_handle_line(const char *args)
     fflush(stdout);
 }
 
+/* 即时修改变数: CFWR <id> <位址hex> <资料hex>  (只允许 RAM / PSRAM，最多 64 bytes) */
+void cf_telemetry_handle_write(const char *args)
+{
+    char id[16] = {0}, hex[130] = {0};
+    unsigned long addr = 0;
+    if (sscanf(args, "%15s %lx %129s", id, &addr, hex) != 3) return;
+    size_t n = strlen(hex) / 2;
+    if (n == 0 || n > 64 || strlen(hex) % 2) { printf("CFWR %s ERR 资料长度需为 1~64 bytes\n", id); fflush(stdout); return; }
+    const void *s = (const void *)addr, *e = (const void *)(addr + n - 1);
+    if (!esp_ptr_byte_accessible(s) || !esp_ptr_byte_accessible(e)) { printf("CFWR %s ERR 位址不可写 0x%08lx\n", id, addr); fflush(stdout); return; }
+    uint8_t buf[64];
+    for (size_t i = 0; i < n; i++) {
+        unsigned v;
+        if (sscanf(hex + 2 * i, "%2x", &v) != 1) { printf("CFWR %s ERR 资料格式错误\n", id); fflush(stdout); return; }
+        buf[i] = (uint8_t)v;
+    }
+    memcpy((void *)addr, buf, n);
+    printf("CFWR %s OK\n", id);
+    fflush(stdout);
+}
+
 static void reader(void *arg)
 {
-    static char line[96];
+    static char line[192];
     size_t len = 0;
     while (1) {
         int ch = getchar();
@@ -114,6 +153,7 @@ static void reader(void *arg)
         if (ch == '\n') {
             line[len] = 0;
             if (len > 5 && !strncmp(line, "CFRD ", 5)) cf_telemetry_handle_line(line + 5);
+            else if (len > 5 && !strncmp(line, "CFWR ", 5)) cf_telemetry_handle_write(line + 5);
             len = 0;
         } else if (len < sizeof(line) - 1) {
             line[len++] = (char)ch;

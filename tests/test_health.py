@@ -51,3 +51,22 @@ def test_livewatch_decode():
     assert decode_value(parse_type("_Bool [2]", 2), b"\x01\x00")[0] == "[true, false]"
     assert parse_type("struct {\n    int a;", 4)["kind"] == "raw"
     assert decode_value(parse_type("int *", 4), struct.pack("<I", 0x3FC80000))[0] == "0x3fc80000"
+
+
+def test_livewatch_encode():
+    import struct
+
+    import pytest
+
+    from app.core.livewatch import encode_value, parse_type
+
+    assert encode_value(parse_type("int", 4), "-5") == struct.pack("<i", -5)
+    assert encode_value(parse_type("unsigned char", 1), "0x1f") == b"\x1f"
+    assert encode_value(parse_type("float", 4), "1.5") == struct.pack("<f", 1.5)
+    assert encode_value(parse_type("_Bool", 1), "true") == b"\x01"
+    assert encode_value(parse_type("enum {A = 5, B, C = 10}", 4), "C") == struct.pack("<i", 10)
+    assert encode_value(parse_type("char [8]", 8), "hi") == b"hi\0"
+    with pytest.raises(ValueError):
+        encode_value(parse_type("unsigned char", 1), "300")
+    with pytest.raises(ValueError):
+        encode_value(parse_type("char [4]", 4), "toolong")

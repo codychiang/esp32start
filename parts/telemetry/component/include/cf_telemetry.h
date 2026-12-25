@@ -7,3 +7,4 @@ esp_err_t cf_telemetry_start(uint32_t period_ms);
 
 /* 内部使用: 处理一行 CFRD 指令 (档案管理元件会转交) */
 void cf_telemetry_handle_line(const char *args);
+void cf_telemetry_handle_write(const char *args);

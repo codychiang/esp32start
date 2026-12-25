@@ -1,14 +1,24 @@
 import { api } from '../api.js';
 import { on } from '../bus.js';
 import { icon, emptyArt } from '../icons.js';
-import { $, $$, esc, toast, fmtBytes } from '../ui.js';
-import { state } from '../state.js';
+import { $, $$, esc, toast, fmtBytes, promptBox } from '../ui.js';
+import { state, board } from '../state.js';
 import { openMonitor, mon } from './monitor.js';
 import { askAI } from './ai.js';
 
 const STATE = ['执行中', '就绪', '阻塞', '暂停', '已删除'];
 // 健康监看事件在内存曲线上的标记颜色
 const MARK = { boot: '#4ea1ff', crash: '#ff5c5c', wdt: '#ff5c5c', brownout: '#ff5c5c', bootloop: '#ff5c5c', wifi_down: '#f5b942', trigger: '#b48cff' };
+const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+const GPIO_PINS = {
+  esp32: [...range(0, 19), 21, 22, 23, 25, 26, 27, ...range(32, 39)],
+  esp32s2: [...range(0, 21), ...range(26, 46)],
+  esp32s3: [...range(0, 21), ...range(26, 48)],
+  esp32c3: range(0, 21),
+  esp32c6: range(0, 30),
+  esp32h2: range(0, 27),
+  esp32c5: range(0, 28),
+};
 const MARK_LABEL = { boot: '开机', crash: '当机', wdt: '看门狗', brownout: '掉电', bootloop: '循环', wifi_down: '断线', trigger: '触发' };
 
 export default {
@@ -31,6 +41,7 @@ export default {
     api.health_snapshot().then((s) => { this.events = (s.events || []).filter((e) => MARK[e.kind]); });
     on('health.event', (e) => { if (MARK[e.kind]) { this.events.push(e); if (this.events.length > 300) this.events.shift(); } });
     on('live.values', (vs) => { this.liveVals = vs; this.renderLive(); });
+    on('live.written', (w) => toast(w.ok ? `${w.expr} 已写入板子` : (w.error || '写入失败'), w.ok ? 'ok' : 'err'));
     on('live.status', (s) => { const el = $('#lv-status', this.box); if (el) el.innerHTML = s.ok ? '' : `<span class="warn-t">${icon('alert', 'sm')} ${esc(s.message)}</span>`; });
     document.addEventListener('cf:monitor', () => this.syncBtn());
   },
@@ -72,6 +83,9 @@ export default {
     $('#rt-body', this.box).innerHTML = `<div class="grid c4" id="rt-cards"></div>
       <div class="split" style="margin-top:16px"><div class="card"><h3>${icon('chart')}可用内存趋势<span class="grow"></span><span class="small muted" id="rt-leak"></span></h3><canvas id="rt-chart" style="width:100%;height:220px;display:block"></canvas></div>
       <div class="card"><h3>${icon('gauge')}CPU 使用率</h3><div id="rt-cpu"></div></div></div>
+      <div class="card" style="margin-top:16px;display:none" id="gp-card"><h3>${icon('chip')}GPIO 即时状态<span class="grow"></span>
+        <span class="small muted"><span class="gp-dot on"></span> 高　<span class="gp-dot"></span> 低　<span class="gp-dot out"></span> 输出</span></h3>
+        <div id="gp-grid" class="gp-grid"></div><div class="small muted" style="margin-top:8px">每次系统监控回报时更新 (输入脚需有开启输入功能才读得到电平)。最近 3 秒有变化的脚会闪烁。</div></div>
       <div class="card" style="margin-top:16px"><h3>${icon('target')}即时变数 <span class="muted small" style="font-weight:400">不用暂停程序，直接读全域 / static 变数</span><span class="grow"></span>
         <select class="input" id="lv-per" style="width:110px;height:30px">${[0.2, 0.5, 1, 2].map((s) => `<option value="${s}" ${s === 0.5 ? 'selected' : ''}>每 ${s} 秒</option>`).join('')}</select></h3>
         <div class="row"><input class="input grow mono" id="lv-expr" placeholder="变数名称，例如 g_count、cfg.rate、buf[3]"><button class="btn" id="lv-add">${icon('plus', 'sm')}加入</button></div>
@@ -92,6 +106,26 @@ export default {
     $('#lv-per', this.box).onchange = (ev) => api.live_period(+ev.target.value);
     this.renderLive();
   },
+  renderGpio(g) {
+    const card = $('#gp-card', this.box);
+    if (!card) return;
+    card.style.display = g ? '' : 'none';
+    if (!g) return;
+    const tgt = board().target || 'esp32s3';
+    const pins = GPIO_PINS[tgt] || GPIO_PINS.esp32s3;
+    const bit = (arr, p) => (arr[p >> 5] >>> (p & 31)) & 1;
+    this.gpChanged = this.gpChanged || {};
+    const now = Date.now();
+    const cells = pins.map((p) => {
+      const out = bit(g.oe, p), lv = out ? bit(g.out, p) : bit(g.in, p);
+      const key = `${out}${lv}`;
+      if (this.gpPrev && this.gpPrev[p] !== undefined && this.gpPrev[p] !== key) this.gpChanged[p] = now;
+      (this.gpPrev = this.gpPrev || {})[p] = key;
+      const recent = now - (this.gpChanged[p] || 0) < 3000;
+      return `<div class="gp ${lv ? 'on' : ''} ${out ? 'out' : ''} ${recent ? 'chg' : ''}" title="GPIO${p} · ${out ? '输出' : '输入'} · ${lv ? '高' : '低'}"><b>${p}</b><span>${out ? 'OUT' : 'IN'}</span></div>`;
+    });
+    $('#gp-grid', this.box).innerHTML = cells.join('');
+  },
   renderLive() {
     const el = $('#lv-list', this.box);
     if (!el) return;
@@ -100,7 +134,15 @@ export default {
     el.innerHTML = `<table class="tbl small"><tr><th>变数</th><th>型别</th><th>位址</th><th>目前值</th><th style="width:160px">趋势</th><th></th></tr>${vs.map((v) => `<tr>
       <td class="mono"><b>${esc(v.expr)}</b></td><td class="muted mono">${esc(v.type)}${v.full_size > v.size ? ` (只读前 ${v.size} B)` : ''}</td><td class="muted mono">0x${v.addr.toString(16)}</td>
       <td class="mono">${v.error ? `<span class="err-t">${esc(v.error)}</span>` : v.value == null ? '<span class="muted">等待中…</span>' : `<b>${esc(v.value)}</b>`}</td>
-      <td>${v.hist && v.hist.length > 1 ? spark(v.hist) : ''}</td><td><button class="btn btn-ghost btn-icon btn-sm" data-lvx="${v.id}">${icon('x', 'sm')}</button></td></tr>`).join('')}</table>`;
+      <td>${v.hist && v.hist.length > 1 ? spark(v.hist) : ''}</td><td style="white-space:nowrap">${['scalar', 'enum', 'string'].includes(v.kind) ? `<button class="btn btn-ghost btn-sm" data-lvw="${v.id}" title="直接修改板子上的值 (不用重新烧录)">修改</button>` : ''}<button class="btn btn-ghost btn-icon btn-sm" data-lvx="${v.id}">${icon('x', 'sm')}</button></td></tr>`).join('')}</table>`;
+    $$('[data-lvw]', el).forEach((b) => (b.onclick = async () => {
+      const v = vs.find((x) => x.id === b.dataset.lvw);
+      const cur = (v.value || '').replace(/ \(\d+\)$/, '').replace(/^"|"$/g, '');
+      const t = await promptBox(`修改 ${v.expr}`, `新的值 (${v.type})。会直接写入板子 RAM，重新开机后恢复原值。`, cur);
+      if (t == null) return;
+      const r = await api.live_write(v.id, t);
+      if (r.ok === false) toast(r.error, 'warn', '无法修改');
+    }));
     $$('[data-lvx]', el).forEach((b) => (b.onclick = async () => { await api.live_remove(b.dataset.lvx); this.liveVals = await api.live_list(); this.renderLive(); }));
   },
   render() {
@@ -128,6 +170,7 @@ export default {
       else el_.innerHTML = `<span class="ok-t">${icon('check', 'sm')} 内存稳定</span>`;
     }
     this.drawChart();
+    this.renderGpio(d.gpio);
     const tasks = (d.tasks || []).slice().sort((a, b) => b.cpu - a.cpu);
     const idle = tasks.filter((t) => /^IDLE/.test(t.n)).reduce((a, t) => a + t.cpu, 0);
     $('#rt-cpu', this.box).innerHTML = d.tasks ? `<div class="val" style="font-size:28px">${Math.max(0, 100 - idle).toFixed(1)}%</div><div class="muted small">总使用率 (${d.cores} 核心平均)</div>

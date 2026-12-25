@@ -501,6 +501,10 @@ class Api:
         return live.restore(name)
 
     @safe
+    def live_write(self, var_id: str, text: str):
+        return live.write(var_id, text)
+
+    @safe
     def live_period(self, sec: float):
         live.set_period(sec)
 

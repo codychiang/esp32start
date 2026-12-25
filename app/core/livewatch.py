@@ -118,6 +118,35 @@ def decode_value(info: dict, data: bytes) -> tuple[str, float | None]:
     return data.hex(" "), None
 
 
+def encode_value(info: dict, text: str) -> bytes:
+    """把使用者输入的文字依型别编码成要写入的位元组 (失败丢 ValueError)."""
+    kind, f, t = info["kind"], info.get("fmt"), text.strip()
+    if kind == "enum":
+        rev = {v: k for k, v in info["names"].items()}
+        n = rev[t] if t in rev else int(t, 0)
+        return struct.pack("<" + f, n)
+    if kind == "string":
+        raw = t.strip('"').encode("utf-8")
+        if len(raw) >= info["count"]:
+            raise ValueError(f"字串太长 (最多 {info['count'] - 1} bytes)")
+        return raw + b"\0"
+    if kind != "scalar":
+        raise ValueError("只能修改数字、布林、列举与字串；阵列请指定元素，例如 buf[3]")
+    if f == "?":
+        if t.lower() in ("true", "1", "on", "yes"):
+            return b"\x01"
+        if t.lower() in ("false", "0", "off", "no"):
+            return b"\x00"
+        raise ValueError("请输入 true 或 false")
+    if f in "fd":
+        return struct.pack("<" + f, float(t))
+    ch = "I" if f == "P" else f
+    try:
+        return struct.pack("<" + ch, int(t, 0))
+    except struct.error as e:
+        raise ValueError(f"数值超出 {info['type']} 的范围") from e
+
+
 def _gdb_query(gdb: str, elf: str, expr: str, env: dict) -> dict:
     e = expr.replace('"', '\\"')
     cmd = [gdb, "-batch", "-nx", "-ex", f'print/x (unsigned long)&({e})', "-ex", f"print sizeof({e})", "-ex", f"ptype {e}", elf]
@@ -197,6 +226,29 @@ class LiveWatch:
                 errors.append(f"{e}: {r['error']}")
         self.emit()
         return {"ok": True, "count": len(self.vars), "errors": errors}
+
+    def write(self, var_id: str, text: str) -> dict:
+        from .serial_monitor import monitor  # noqa: PLC0415
+
+        v = next((x for x in self.vars if x["id"] == var_id), None)
+        if not v:
+            return {"ok": False, "error": "变数不存在"}
+        if not monitor.ser:
+            return {"ok": False, "error": "请先连线监视器"}
+        try:
+            data = encode_value(v, text)
+        except (ValueError, KeyError) as e:
+            return {"ok": False, "error": str(e) or "格式错误"}
+        if len(data) > 64:
+            return {"ok": False, "error": "一次最多写入 64 bytes"}
+        monitor.write(f"CFWR {var_id} {v['addr']:x} {data.hex()}", eol="\n")
+        return {"ok": True, "sent": data.hex()}
+
+    def on_write_reply(self, line: str) -> None:
+        parts = line.strip().split(" ", 2)
+        if len(parts) >= 2:
+            v = next((x for x in self.vars if x["id"] == parts[0]), None)
+            bus.emit("live.written", {"id": parts[0], "expr": v["expr"] if v else "?", "ok": parts[1] == "OK", "error": parts[2] if len(parts) > 2 else None})
 
     def set_period(self, sec: float) -> None:
         self.period = max(0.1, min(5.0, float(sec)))
