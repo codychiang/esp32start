@@ -1,0 +1,12 @@
+{
+  "title": "超音波测距 HC-SR04",
+  "category": "感测器",
+  "interface": "GPIO",
+  "order": 22,
+  "desc": "测量 2 ~ 400 cm 距离。",
+  "hardware": "VCC 5V、GND、Trig 接 GPIO、Echo 经分压 (5V→3.3V) 接 GPIO；或使用 3.3V 版 HC-SR04P",
+  "requires": [
+    "esp_driver_gpio"
+  ],
+  "usage": "#include \"cf_hcsr04.h\"\n\ncf_hcsr04_init(CONFIG_CF_HCSR04_TRIG, CONFIG_CF_HCSR04_ECHO);\nfloat cm = cf_hcsr04_read_cm();   // < 0 表示超出范围\nprintf(\"dist=%.1f\\n\", cm);"
+}

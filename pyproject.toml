@@ -1,0 +1,18 @@
+[project]
+name = "chipforge"
+version = "1.1.0"
+description = "ChipForge — ESP32 开发工作台"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 160
+target-version = "py312"
+extend-exclude = [".venv", ".cache", ".espressif", "esp-idf", "tools/python", "tools/uv", "projects", "docs", "dist"]
+
+[tool.ruff.lint]
+select = ["E9", "F", "B", "I"]
+ignore = ["B008"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

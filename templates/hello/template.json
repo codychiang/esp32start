@@ -1,0 +1,11 @@
+{
+  "title": "Hello ChipForge",
+  "description": "印出芯片型号、核心数、Flash / PSRAM 大小与可用内存，确认开发板一切正常。",
+  "long": "最简单的起手式。开机后印出芯片资讯、Flash 与 PSRAM 容量、可用堆积内存，并每秒印出执行时间。适合拿来确认板子、驱动与烧录流程都正常。",
+  "category": "basic",
+  "level": "入门",
+  "order": 1,
+  "targets": ["esp32s3", "esp32", "esp32c3", "esp32c6", "esp32s2", "esp32h2", "esp32p4", "esp32c5", "esp32c2"],
+  "hardware": ["任一 ESP32 开发板"],
+  "lesson": "03-hello-world"
+}

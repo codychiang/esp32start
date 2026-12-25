@@ -1,0 +1,12 @@
+{
+  "title": "舵机 SG90 / MG996R",
+  "category": "输出",
+  "interface": "PWM (LEDC)",
+  "order": 10,
+  "desc": "用 LEDC 产生 50 Hz PWM 控制舵机角度 0~180°。",
+  "hardware": "舵机：棕=GND、红=5V (外部供电较稳)、橘=讯号接 GPIO",
+  "requires": [
+    "esp_driver_ledc"
+  ],
+  "usage": "#include \"cf_servo.h\"\n\ncf_servo_init(CONFIG_CF_SERVO_GPIO);\ncf_servo_set_angle(90);   // 转到 90 度"
+}

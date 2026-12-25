@@ -1,0 +1,12 @@
+{
+  "title": "无源蜂鸣器",
+  "category": "输出",
+  "interface": "PWM (LEDC)",
+  "order": 11,
+  "desc": "播放指定频率的音、提示音与简单旋律。",
+  "hardware": "无源蜂鸣器 + 接 GPIO (可串 100Ω)，- 接 GND；大声时用 NPN 电晶体驱动",
+  "requires": [
+    "esp_driver_ledc"
+  ],
+  "usage": "#include \"cf_buzzer.h\"\n\ncf_buzzer_init(CONFIG_CF_BUZZER_GPIO);\ncf_buzzer_beep(2000, 100);      // 2 kHz 响 100 ms\ncf_buzzer_play_startup();       // 开机音效"
+}

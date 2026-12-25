@@ -1,0 +1,8 @@
+menu "ChipForge 元件: 按键"
+    config CF_BUTTON_GPIO
+        int "按键 GPIO"
+        default 0
+    config CF_BUTTON_LONG_MS
+        int "长按时间 (ms)"
+        default 800
+endmenu

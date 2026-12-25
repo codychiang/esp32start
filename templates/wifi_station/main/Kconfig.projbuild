@@ -1,0 +1,13 @@
+menu "ChipForge Wi-Fi"
+
+    config CF_WIFI_SSID
+        string "Wi-Fi 名称 (SSID)"
+        default "my-wifi"
+        help
+            ESP32 只支持 2.4 GHz Wi-Fi。
+
+    config CF_WIFI_PASSWORD
+        string "Wi-Fi 密码"
+        default "12345678"
+
+endmenu

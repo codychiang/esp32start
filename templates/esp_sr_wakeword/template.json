@@ -1,0 +1,12 @@
+{
+  "title": "ESP-SR 离线唤醒词",
+  "description": "不用网路！说「Hi，乐鑫」唤醒装置。使用乐鑫 ESP-SR 的 AFE 降噪与 WakeNet 模型。",
+  "long": "在 ESP32-S3 本地执行语音前端 (AFE：降噪、VAD) 与 WakeNet 唤醒词模型，延迟低且不需网路。是做智能音箱、语音助手的入口。第一次编译会从组件仓库下载 esp-sr (约 100 MB)。唤醒词可在 menuconfig → ESP Speech Recognition 更换。",
+  "category": "ai",
+  "level": "进阶",
+  "order": 30,
+  "targets": ["esp32s3"],
+  "hardware": ["ESP32-S3 N16R8 (16MB Flash + 8MB PSRAM)", "INMP441 麦克风", "可选：MAX98357A + 喇叭"],
+  "requirements": "需要 ESP32-S3 + Octal PSRAM + 16MB Flash；第一次编译需要网路下载 esp-sr",
+  "lesson": "08-esp-sr-wakeword"
+}

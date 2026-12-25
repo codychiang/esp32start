@@ -1,0 +1,170 @@
+[
+  {
+    "id": "no-serial-data",
+    "pattern": "Failed to connect to ESP32.*(No serial data received|Wrong boot mode)|Failed to connect to Espressif device|A fatal error occurred: Failed to connect",
+    "title": "无法进入下载模式",
+    "cause": "开发板没有进入 bootloader 下载模式，或 USB 线只能充电不能传输资料。",
+    "fix": "1) 按住板子上的 BOOT 键不放，再按一下 RST/EN，放开 BOOT 后重新烧录。\n2) 换一条确定能传资料的 USB 线。\n3) ESP32-S3 建议接标示 USB 的那个口 (内置 USB-JTAG)。",
+    "severity": "error"
+  },
+  {
+    "id": "port-busy",
+    "pattern": "(could not open port|PermissionError).*(Access is denied|拒绝访问|PermissionError)|Could not exclusively lock port|port is busy",
+    "title": "串口被占用",
+    "cause": "另一个程序 (例如串口监视器、Arduino IDE、其他终端) 正在使用这个 COM 口。",
+    "fix": "关闭其他使用该 COM 口的程序。ChipForge 在烧录前会自动关闭自己的监视器；可到「环境诊断」查看是哪个进程占用。",
+    "severity": "error"
+  },
+  {
+    "id": "port-not-found",
+    "pattern": "could not open port .*(FileNotFoundError|系统找不到指定的文件|The system cannot find the file)",
+    "title": "找不到串口",
+    "cause": "COM 口不存在：板子没插好、驱动没装，或 COM 号码改变了。",
+    "fix": "重新插拔开发板，在顶部重新选择 COM 口。若列表中没有，请到安装精灵第 6 步检查 USB 驱动 (CP210x / CH340)。",
+    "severity": "error"
+  },
+  {
+    "id": "iram-overflow",
+    "pattern": "region `?iram0_0_seg'? overflowed|section `?\\.iram0\\.text'? will not fit",
+    "title": "IRAM 空间不足",
+    "cause": "放进 IRAM 的程序太多 (IRAM_ATTR 函数、某些组件的 ISR 设定)。",
+    "fix": "在设置中关闭不需要的 *_IN_IRAM 选项，例如 CONFIG_SPI_MASTER_ISR_IN_IRAM、CONFIG_FREERTOS_PLACE_FUNCTIONS_INTO_FLASH=y；减少 IRAM_ATTR 函数。",
+    "severity": "error"
+  },
+  {
+    "id": "dram-overflow",
+    "pattern": "region `?dram0_0_seg'? overflowed|DRAM segment data does not fit",
+    "title": "DRAM 空间不足",
+    "cause": "全局/静态变量太大。",
+    "fix": "把大型阵列改为执行时 malloc (有 PSRAM 时用 heap_caps_malloc(..., MALLOC_CAP_SPIRAM))，或启用 PSRAM。",
+    "severity": "error"
+  },
+  {
+    "id": "app-too-large",
+    "pattern": "app partition is too small|Error: app partition is too small for binary|does not fit in.*partition",
+    "title": "程序大于 app 分区",
+    "cause": "固件超过分区表中 factory/ota 分区的大小。",
+    "fix": "到项目「常用设置」把分区表改为 Single factory app (large)，或把 Flash 大小设为实际容量 (例如 8MB/16MB) 并使用自定义分区表。",
+    "severity": "error"
+  },
+  {
+    "id": "psram-not-found",
+    "pattern": "PSRAM ID read error|psram: PSRAM chip not found|SPIRAM: SPI RAM enabled but initialization failed|Failed to init external RAM",
+    "title": "找不到 PSRAM",
+    "cause": "设定启用了 PSRAM，但板子没有 PSRAM，或模式选错 (S3 的 N16R8 是 Octal，N8R2 是 Quad)。",
+    "fix": "确认模组型号：ESP32-S3-WROOM-1-N16R8 → Octal PSRAM；N8R2 → Quad PSRAM；N8/N16 没有 PSRAM。到「常用设置」修正后重新编译。",
+    "severity": "error"
+  },
+  {
+    "id": "brownout",
+    "pattern": "Brownout detector was triggered",
+    "title": "电源电压不足 (Brownout)",
+    "cause": "供电不稳：USB 口电流不足、Wi-Fi 发射瞬间电流大、喇叭/功放共用电源。",
+    "fix": "换短而粗的 USB 线或直接接电脑主机后面的 USB 口；喇叭功放另外供电；在 3V3 与 GND 间加 100µF 电容。",
+    "severity": "warn"
+  },
+  {
+    "id": "task-wdt",
+    "pattern": "Task watchdog got triggered|task_wdt: Task watchdog",
+    "title": "任务看门狗超时",
+    "cause": "某个任务长时间占用 CPU 没有让出 (死循环里没有 vTaskDelay)。",
+    "fix": "在循环中加入 vTaskDelay(pdMS_TO_TICKS(1))；把耗时工作拆小；或检查是否卡在等待锁/队列。",
+    "severity": "warn"
+  },
+  {
+    "id": "int-wdt",
+    "pattern": "Interrupt wdt timeout|Guru Meditation Error: Core\\s+\\d panic'ed \\(Interrupt wdt",
+    "title": "中断看门狗超时",
+    "cause": "中断服务程序 (ISR) 执行太久，或在关中断状态下等待。",
+    "fix": "ISR 只做最少工作，用队列通知任务处理；不要在 ISR 中 printf 或等待。",
+    "severity": "error"
+  },
+  {
+    "id": "load-prohibited",
+    "pattern": "Guru Meditation Error: .*(LoadProhibited|StoreProhibited|Load access fault|Store access fault)",
+    "title": "非法内存访问 (空指针?)",
+    "cause": "读/写了无效地址，最常见是 NULL 指针或已释放的内存。",
+    "fix": "查看下方「崩溃回溯」解码出的文件与行号；检查该处指针是否为 NULL。EXCVADDR 接近 0x0 表示空指针。",
+    "severity": "error"
+  },
+  {
+    "id": "stack-overflow",
+    "pattern": "\\*\\*\\*ERROR\\*\\*\\* A stack overflow in task|Stack canary watchpoint triggered",
+    "title": "任务堆栈溢出",
+    "cause": "任务的堆栈大小不够 (大型局部阵列、深层递回、printf 浮点)。",
+    "fix": "把 xTaskCreate 的 stack size 加大 (例如 4096 → 8192)，或把大型局部阵列改成 static / malloc。",
+    "severity": "error"
+  },
+  {
+    "id": "abort",
+    "pattern": "abort\\(\\) was called at PC|ESP_ERROR_CHECK failed",
+    "title": "程序主动中止 (abort / ESP_ERROR_CHECK)",
+    "cause": "某个 API 回传错误而被 ESP_ERROR_CHECK 拦截，或 assert 失败。",
+    "fix": "看上一行显示的 esp_err_t 名称 (例如 ESP_ERR_NO_MEM、ESP_ERR_INVALID_ARG) 与文件行号，对照 API 文件修正参数。",
+    "severity": "error"
+  },
+  {
+    "id": "flash-size-mismatch",
+    "pattern": "Detected size\\(\\d+k\\) smaller than the size in the binary image header|Flash size mismatch|flash size .* larger than the detected",
+    "title": "Flash 大小设定与实际不符",
+    "cause": "项目设定的 Flash 大小大于板子的实际 Flash。",
+    "fix": "用「芯片工具箱 → 读取芯片资讯」看实际 Flash 大小，在「常用设置」中修正。",
+    "severity": "warn"
+  },
+  {
+    "id": "target-mismatch",
+    "pattern": "This chip is (ESP32[-\\w]*), not (ESP32[-\\w]*)|Wrong --chip argument|chip type .* does not match",
+    "title": "芯片型号与项目目标不符",
+    "cause": "项目是为另一种芯片编译的 (例如项目是 esp32 但板子是 esp32s3)。",
+    "fix": "在项目页按「切换目标芯片」(idf.py set-target) 选择正确芯片后重新编译。",
+    "severity": "error"
+  },
+  {
+    "id": "cmake-not-found",
+    "pattern": "'cmake' is not recognized|cmake: command not found|CMake must be installed",
+    "title": "找不到 CMake",
+    "cause": "ESP-IDF 工具链未完整安装。",
+    "fix": "到安装精灵重新执行第 4 步「安装工具链」，或到「环境诊断」按自动修复。",
+    "severity": "error"
+  },
+  {
+    "id": "python-deps",
+    "pattern": "The following Python requirements are not satisfied|ESP-IDF Python virtual environment .* not found|install.bat or install.sh",
+    "title": "ESP-IDF Python 环境不完整",
+    "cause": "IDF 专用的 Python 虚拟环境缺少套件或没建立。",
+    "fix": "到安装精灵重新执行第 5 步「安装 IDF Python 环境」。",
+    "severity": "error"
+  },
+  {
+    "id": "component-manager-net",
+    "pattern": "(Cannot establish a connection to the component registry|HTTPSConnectionPool\\(host='components\\.espressif\\.com')",
+    "title": "无法连上组件仓库",
+    "cause": "项目依赖的组件 (idf_component.yml) 需要从 components.espressif.com 下载。",
+    "fix": "检查网络/代理；在中国大陆可在设定把镜像切换为「中国大陆」，ChipForge 会设定 IDF_COMPONENT_REGISTRY_URL 镜像。",
+    "severity": "error"
+  },
+  {
+    "id": "long-path",
+    "pattern": "Filename too long|path too long|The filename or extension is too long",
+    "title": "路径过长",
+    "cause": "Windows 默认路径长度限制 260 字元。",
+    "fix": "以系统管理员启用长路径：环境诊断 → 长路径支持 → 修复；项目放在较短的路径下。",
+    "severity": "error"
+  },
+  {
+    "id": "undefined-reference",
+    "pattern": "undefined reference to `([^']+)'",
+    "title": "链接错误：未定义的参考",
+    "cause": "调用了某个函数，但对应的组件没有加进 CMakeLists.txt 的 REQUIRES / PRIV_REQUIRES，或源码没有加入编译。",
+    "fix": "在 main/CMakeLists.txt 的 idf_component_register(... PRIV_REQUIRES ...) 中加入该函数所属组件 (例如 esp_wifi、nvs_flash、esp_driver_gpio)。",
+    "severity": "error"
+  },
+  {
+    "id": "no-such-header",
+    "pattern": "fatal error: ([\\w/\\.]+\\.h): No such file or directory",
+    "title": "找不到头文件",
+    "cause": "缺少组件依赖，或头文件名称在新版 IDF 中改变。",
+    "fix": "在 main/CMakeLists.txt 加入正确组件 (例如 driver/i2s_std.h → esp_driver_i2s)。IDF v5.3 起驱动拆成 esp_driver_xxx 组件。",
+    "severity": "error"
+  }
+]

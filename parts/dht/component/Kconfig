@@ -1,0 +1,8 @@
+menu "ChipForge 元件: DHT 温湿度"
+    config CF_DHT_GPIO
+        int "DHT 资料脚 GPIO"
+        default 21
+    config CF_DHT_IS_DHT11
+        bool "使用 DHT11 (不是 DHT22)"
+        default n
+endmenu

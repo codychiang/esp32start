@@ -1,0 +1,15 @@
+# 预设: 文字档统一用 LF 存进仓库
+* text=auto eol=lf
+
+# Windows 指令档一定要 CRLF (start.bat 用 LF 会执行失败)
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+*.ps1  text eol=crlf
+*.iss  text eol=crlf
+
+# 二进位
+*.ico  binary
+*.png  binary
+*.bin  binary
+*.zip  binary
+*.exe  binary

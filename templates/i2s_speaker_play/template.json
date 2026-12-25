@@ -1,0 +1,11 @@
+{
+  "title": "I2S 喇叭播放",
+  "description": "接 MAX98357A 功放与喇叭，播放扫频与旋律，测试声音输出。",
+  "long": "AI 语音的另一半：把声音放出来。以 I2S 输出 16 kHz 16-bit 单声道 PCM 到 MAX98357A，含淡入淡出避免爆音，按 BOOT 键调整音量。脚位可在 menuconfig → ChipForge Audio 修改。",
+  "category": "audio",
+  "level": "入门",
+  "order": 11,
+  "targets": ["esp32s3", "esp32", "esp32c3", "esp32c6", "esp32s2"],
+  "hardware": ["MAX98357A I2S 功放模组", "4Ω/8Ω 3W 小喇叭"],
+  "lesson": "07-i2s-speaker"
+}

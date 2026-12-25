@@ -1,0 +1,12 @@
+menu "ChipForge 元件: WS2812 灯条"
+    config CF_WS2812_GPIO
+        int "DIN GPIO"
+        default 48 if IDF_TARGET_ESP32S3
+        default 8
+    config CF_WS2812_COUNT
+        int "灯珠数量"
+        default 8
+    config CF_WS2812_BRIGHTNESS
+        int "最大亮度 (0~255)"
+        default 64
+endmenu

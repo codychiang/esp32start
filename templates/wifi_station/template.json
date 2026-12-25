@@ -1,0 +1,11 @@
+{
+  "title": "Wi-Fi 连线 + HTTP",
+  "description": "连上家里的 Wi-Fi，自动重连，抓取网页并显示讯号强度。",
+  "long": "所有云端 AI 功能的基础。包含自动重连、断线原因说明 (密码错误 / 找不到 SSID)，连线后印出 CHIPFORGE_IP 让 ChipForge 自动记录板子 IP。Wi-Fi 名称与密码在 menuconfig → ChipForge Wi-Fi 设定。",
+  "category": "network",
+  "level": "入门",
+  "order": 20,
+  "targets": ["esp32s3", "esp32", "esp32c3", "esp32c6", "esp32s2", "esp32c5"],
+  "hardware": ["任一有 Wi-Fi 的 ESP32 开发板", "2.4 GHz Wi-Fi"],
+  "lesson": "05-wifi"
+}

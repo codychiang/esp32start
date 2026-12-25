@@ -1,0 +1,7 @@
+menu "ChipForge 元件: 类比输入"
+    config CF_ANALOG_GPIO
+        int "类比输入 GPIO (请用 ADC1)"
+        default 1 if IDF_TARGET_ESP32S3 || IDF_TARGET_ESP32S2
+        default 1 if IDF_TARGET_ESP32C3 || IDF_TARGET_ESP32C6
+        default 34
+endmenu

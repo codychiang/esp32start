@@ -1,0 +1,11 @@
+menu "ChipForge 元件: 档案管理服务"
+    config CF_FS_BASE_PATH
+        string "挂载路径"
+        default "/data"
+    config CF_FS_PARTITION
+        string "分区名称"
+        default "storage"
+    config CF_FS_FORMAT_IF_FAIL
+        bool "挂载失败时自动格式化 (会清除分区资料)"
+        default y
+endmenu

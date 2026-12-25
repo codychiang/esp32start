@@ -1,0 +1,13 @@
+{
+  "title": "WS2812 RGB 灯条",
+  "category": "输出",
+  "interface": "RMT",
+  "order": 12,
+  "desc": "控制 WS2812 / NeoPixel 灯条：设定颜色、亮度、彩虹效果。",
+  "hardware": "灯条 DIN 接 GPIO、5V、GND；超过 10 颗请外接 5V 电源并共地",
+  "requires": [],
+  "managed": {
+    "espressif/led_strip": "^3.0.0"
+  },
+  "usage": "#include \"cf_ws2812.h\"\n\ncf_ws2812_init(CONFIG_CF_WS2812_GPIO, CONFIG_CF_WS2812_COUNT);\ncf_ws2812_fill(255, 80, 0);   // 全部橘色\ncf_ws2812_rainbow(30);         // 彩虹动画 (每次呼叫前进一步)"
+}

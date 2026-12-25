@@ -1,0 +1,5 @@
+menu "ChipForge 元件: 蜂鸣器"
+    config CF_BUZZER_GPIO
+        int "蜂鸣器 GPIO"
+        default 18
+endmenu

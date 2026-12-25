@@ -1,0 +1,27 @@
+# 环境与下载 (由 ChipForge 自动建立)
+.venv/
+.cache/
+.espressif/
+esp-idf/
+tools/uv/
+tools/python/
+
+# 使用者资料
+data/
+logs/
+projects/
+recordings/
+backups/
+reports/
+
+# 产物
+docs/
+dist/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+exports/
+
+# 测试 / 发行暂存
+*.spec.bak

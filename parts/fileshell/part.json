@@ -1,0 +1,10 @@
+{
+  "title": "档案管理服务 (SPIFFS)",
+  "category": "工具",
+  "interface": "串口",
+  "order": 1,
+  "desc": "挂载 storage 分区的 SPIFFS 档案系统，并让 ChipForge「档案管理」在程序执行中浏览、上传、下载、删除板子上的档案。",
+  "hardware": "不需要额外硬件。分区表需有名为 storage 的 spiffs 分区 (项目 → 分区表 → 套用「OTA 双分区 + 档案系统」)",
+  "requires": [],
+  "usage": "#include \"cf_fileshell.h\"\n\n// app_main 里加一行 (会自动挂载 /data):\ncf_fileshell_start();\n\n// 之后程序可以直接用 fopen(\"/data/xxx.txt\", \"r\")\n// 打开 ChipForge「档案管理」即可浏览与上传下载"
+}

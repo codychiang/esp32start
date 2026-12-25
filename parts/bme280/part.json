@@ -1,0 +1,12 @@
+{
+  "title": "温湿度气压 BME280",
+  "category": "感测器",
+  "interface": "I2C",
+  "order": 21,
+  "desc": "Bosch BME280 (或 BMP280) 温度、湿度、气压，含官方补偿公式，自动侦测位址 0x76/0x77。",
+  "hardware": "VCC 3V3、GND、SDA、SCL 接 GPIO (模组多半已有上拉电阻)",
+  "requires": [
+    "esp_driver_i2c"
+  ],
+  "usage": "#include \"cf_bme280.h\"\n\nESP_ERROR_CHECK(cf_bme280_init(CONFIG_CF_BME280_SDA, CONFIG_CF_BME280_SCL));\ncf_bme280_data_t v;\nif (cf_bme280_read(&v) == ESP_OK) {\n    printf(\"temp=%.2f hum=%.1f pres=%.1f\\n\", v.temp_c, v.humidity, v.pressure_hpa);\n}"
+}

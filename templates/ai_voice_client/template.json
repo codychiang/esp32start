@@ -1,0 +1,12 @@
+{
+  "title": "AI 语音助手客户端",
+  "description": "按住按键说话，语音透过 WebSocket 送到电脑上的伺服器，回覆的语音由喇叭播出。",
+  "long": "云端 AI 语音装置的完整骨架：I2S 录音、WebSocket 双向串流、播放缓冲。搭配 ChipForge 附带的 tools\\voice_server.py (默认为回音测试，可接上任何语音辨识 / 大型语言模型 / 语音合成服务)。伺服器位址与 Wi-Fi 在 menuconfig → ChipForge AI Voice 设定。",
+  "category": "ai",
+  "level": "进阶",
+  "order": 31,
+  "targets": ["esp32s3", "esp32", "esp32c3", "esp32c6"],
+  "hardware": ["INMP441 麦克风", "MAX98357A + 喇叭", "2.4 GHz Wi-Fi", "电脑执行 voice_server.py"],
+  "requirements": "第一次编译需要网路下载 esp_websocket_client 组件",
+  "lesson": "09-ai-voice-cloud"
+}

@@ -1,0 +1,11 @@
+menu "ChipForge 元件: 舵机"
+    config CF_SERVO_GPIO
+        int "舵机讯号 GPIO"
+        default 17
+    config CF_SERVO_MIN_US
+        int "0° 脉宽 (us)"
+        default 500
+    config CF_SERVO_MAX_US
+        int "180° 脉宽 (us)"
+        default 2500
+endmenu

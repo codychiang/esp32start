@@ -1,0 +1,11 @@
+{
+  "title": "LED 闪烁 + 按键",
+  "description": "让板载 LED (一般 GPIO 或 WS2812 彩灯) 闪烁，按下 BOOT 键切换颜色与速度。",
+  "long": "学习 GPIO 输出、输入与中断。支持一般 LED 与 ESP32-S3-DevKitC 板载的 WS2812 RGB 彩灯 (透过 led_strip 组件)。按 BOOT 键 (GPIO0) 会触发中断，切换闪烁速度与颜色。脚位可在 menuconfig → ChipForge Blink 设定。",
+  "category": "basic",
+  "level": "入门",
+  "order": 2,
+  "targets": ["esp32s3", "esp32", "esp32c3", "esp32c6", "esp32s2", "esp32h2"],
+  "hardware": ["开发板 (板载 LED 或 WS2812)", "可选：外接 LED + 220Ω 电阻"],
+  "lesson": "04-gpio-blink"
+}

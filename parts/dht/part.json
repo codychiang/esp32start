@@ -1,0 +1,12 @@
+{
+  "title": "温湿度 DHT22 / DHT11",
+  "category": "感测器",
+  "interface": "单线",
+  "order": 20,
+  "desc": "读取 DHT22 (AM2302) 或 DHT11 的温度与湿度，含校验。",
+  "hardware": "DHT22：VCC 3V3、GND、DATA 接 GPIO (模组通常已有 10k 上拉)",
+  "requires": [
+    "esp_driver_gpio"
+  ],
+  "usage": "#include \"cf_dht.h\"\n\nfloat t, h;\nif (cf_dht_read(CONFIG_CF_DHT_GPIO, &t, &h) == ESP_OK) {\n    printf(\"temp=%.1f hum=%.1f\\n\", t, h);\n}\n// 两次读取间隔至少 2 秒"
+}

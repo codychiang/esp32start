@@ -1,0 +1,38 @@
+menu "ChipForge Audio"
+
+    config CF_SAMPLE_RATE
+        int "取样率 (Hz)"
+        default 16000
+        help
+            语音辨识 (ESP-SR、多数云端 STT) 使用 16000 Hz。
+
+    comment "麦克风 INMP441"
+    config CF_MIC_SCK_GPIO
+        int "麦克风 SCK (BCLK)"
+        default 5
+    config CF_MIC_WS_GPIO
+        int "麦克风 WS (LRCLK)"
+        default 4
+    config CF_MIC_SD_GPIO
+        int "麦克风 SD (DATA)"
+        default 6
+    config CF_MIC_RIGHT_CHANNEL
+        bool "麦克风 L/R 脚接 VDD (右声道)"
+        default n
+    config CF_MIC_GAIN_SHIFT
+        int "数位增益 (0~8，每 +1 约 +6 dB)"
+        range 0 8
+        default 2
+
+    comment "喇叭 MAX98357A"
+    config CF_SPK_BCLK_GPIO
+        int "喇叭 BCLK"
+        default 15
+    config CF_SPK_LRC_GPIO
+        int "喇叭 LRC (WS)"
+        default 16
+    config CF_SPK_DIN_GPIO
+        int "喇叭 DIN"
+        default 7
+
+endmenu

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 200" font-family="Segoe UI, Microsoft YaHei UI, sans-serif" font-size="11">
+  <rect x="10" y="20" width="120" height="160" rx="8" fill="#1f2633"/>
+  <text x="70" y="42" fill="#fff" text-anchor="middle" font-weight="700">ESP32-S3</text>
+  <g fill="#ffb347"><text x="120" y="70" text-anchor="end">3V3</text><text x="120" y="92" text-anchor="end">GND</text><text x="120" y="114" text-anchor="end">GPIO5</text><text x="120" y="136" text-anchor="end">GPIO4</text><text x="120" y="158" text-anchor="end">GPIO6</text></g>
+  <rect x="230" y="40" width="120" height="140" rx="8" fill="#2b5f8a"/>
+  <text x="290" y="62" fill="#fff" text-anchor="middle" font-weight="700">INMP441</text>
+  <g fill="#fff"><text x="240" y="84">VDD</text><text x="240" y="106">GND · L/R</text><text x="240" y="128">SCK</text><text x="240" y="150">WS</text><text x="240" y="172">SD</text></g>
+  <g stroke-width="2.5" fill="none">
+    <path d="M128 66 C180 66 180 80 236 80" stroke="#e5484d"/>
+    <path d="M128 88 C180 88 180 102 236 102" stroke="#555"/>
+    <path d="M128 110 C180 110 180 124 236 124" stroke="#30a46c"/>
+    <path d="M128 132 C180 132 180 146 236 146" stroke="#f0b429"/>
+    <path d="M128 154 C180 154 180 168 236 168" stroke="#4ea1ff"/>
+  </g>
+  <text x="180" y="196" fill="#666" text-anchor="middle">L/R 接 GND = 左声道 (默认)</text>
+</svg>

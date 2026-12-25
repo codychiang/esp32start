@@ -1,0 +1,12 @@
+{
+  "title": "按键 (去弹跳 / 长按)",
+  "category": "输入",
+  "interface": "GPIO",
+  "order": 1,
+  "desc": "任何 GPIO 按键：自动去弹跳，区分短按、长按，用回呼函数处理。",
+  "hardware": "按键一端接 GPIO，另一端接 GND (使用内部上拉)",
+  "requires": [
+    "esp_driver_gpio"
+  ],
+  "usage": "#include \"cf_button.h\"\n\nstatic void on_btn(cf_button_event_t ev)\n{\n    printf(ev == CF_BUTTON_LONG ? \"长按\\n\" : \"短按\\n\");\n}\n\n// app_main 里:\ncf_button_start(CONFIG_CF_BUTTON_GPIO, on_btn);"
+}

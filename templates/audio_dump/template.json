@@ -1,0 +1,11 @@
+{
+  "title": "音频串流 (音频调试工具用)",
+  "description": "把 INMP441 麦克风的 PCM 串流到电脑，在 ChipForge 即时看波形、频谱并录成 WAV。",
+  "long": "调试 AI 语音最重要的工具：在电脑上「听到」板子收到的声音。资料以 CFAU 封包透过串口送出 (文字日志可同时存在)。使用 UART 时鲍率为 921600 (监视器请选 921600)；ESP32-S3 接内置 USB 口并把主控台设为 USB-Serial-JTAG 时则不受鲍率限制。",
+  "category": "audio",
+  "level": "入门",
+  "order": 12,
+  "targets": ["esp32s3", "esp32", "esp32c3", "esp32c6", "esp32s2"],
+  "hardware": ["INMP441 I2S 麦克风模组"],
+  "lesson": "06-i2s-microphone"
+}

@@ -1,0 +1,8 @@
+menu "ChipForge 元件: BME280"
+    config CF_BME280_SDA
+        int "SDA GPIO"
+        default 8
+    config CF_BME280_SCL
+        int "SCL GPIO"
+        default 9
+endmenu

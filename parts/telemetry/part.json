@@ -1,0 +1,14 @@
+{
+  "title": "系统监控 (执行仪表板)",
+  "category": "工具",
+  "interface": "串口",
+  "order": 0,
+  "desc": "每秒回报可用内存、PSRAM、每个任务的 CPU 使用率与堆栈剩余量，在 ChipForge「执行仪表板」即时显示。找内存泄漏与堆栈溢出的神器。",
+  "hardware": "不需要额外硬件",
+  "requires": [],
+  "sdkconfig": [
+    "CONFIG_FREERTOS_USE_TRACE_FACILITY=y",
+    "CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y"
+  ],
+  "usage": "#include \"cf_telemetry.h\"\n\n// app_main 最前面加一行即可:\ncf_telemetry_start(1000);   // 每 1000 ms 回报一次\n// 然后打开 ChipForge「执行仪表板」"
+}

@@ -1,0 +1,12 @@
+{
+  "title": "OTA 无线更新骨架",
+  "description": "内建 /ota 更新端点与自动回退；之后用 ChipForge 一键透过 Wi-Fi 推送新版本。",
+  "long": "第一次用 USB 烧录后，之后改程序只要按「推送」就能无线更新。使用两个 OTA 分区，新版本开机若无法连上 Wi-Fi 会自动退回旧版本 (rollback)。在 app_logic() 写你自己的功能，Wi-Fi 帐密在 menuconfig → ChipForge Wi-Fi。",
+  "category": "ota",
+  "level": "中级",
+  "order": 21,
+  "targets": ["esp32s3", "esp32", "esp32c3", "esp32c6", "esp32s2", "esp32c5"],
+  "hardware": ["Flash ≥ 4 MB 的开发板", "2.4 GHz Wi-Fi"],
+  "requirements": "需要 Flash ≥ 4MB",
+  "lesson": "05-wifi"
+}

@@ -1,0 +1,58 @@
+menu "ChipForge AI Voice"
+
+    config CF_AI_SERVER_URL
+        string "语音伺服器 WebSocket 位址"
+        default "ws://192.168.1.10:8765/voice"
+        help
+            执行 ChipForge 附带的 tools\voice_server.py 后, 填入电脑的 IP。
+
+    config CF_AI_PTT_GPIO
+        int "按住说话按键 GPIO"
+        default 0
+
+    config CF_WIFI_SSID
+        string "Wi-Fi 名称 (SSID)"
+        default "my-wifi"
+
+    config CF_WIFI_PASSWORD
+        string "Wi-Fi 密码"
+        default "12345678"
+
+endmenu
+
+menu "ChipForge Audio"
+
+    config CF_SAMPLE_RATE
+        int "取样率 (Hz)"
+        default 16000
+
+    comment "麦克风 INMP441"
+    config CF_MIC_SCK_GPIO
+        int "麦克风 SCK (BCLK)"
+        default 5
+    config CF_MIC_WS_GPIO
+        int "麦克风 WS (LRCLK)"
+        default 4
+    config CF_MIC_SD_GPIO
+        int "麦克风 SD (DATA)"
+        default 6
+    config CF_MIC_RIGHT_CHANNEL
+        bool "麦克风 L/R 脚接 VDD (右声道)"
+        default n
+    config CF_MIC_GAIN_SHIFT
+        int "数位增益 (0~8，每 +1 约 +6 dB)"
+        range 0 8
+        default 2
+
+    comment "喇叭 MAX98357A"
+    config CF_SPK_BCLK_GPIO
+        int "喇叭 BCLK"
+        default 15
+    config CF_SPK_LRC_GPIO
+        int "喇叭 LRC (WS)"
+        default 16
+    config CF_SPK_DIN_GPIO
+        int "喇叭 DIN"
+        default 7
+
+endmenu

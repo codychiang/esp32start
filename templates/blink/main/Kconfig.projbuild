@@ -1,0 +1,30 @@
+menu "ChipForge Blink"
+
+    choice CF_LED_TYPE
+        prompt "LED 类型"
+        default CF_LED_WS2812 if IDF_TARGET_ESP32S3 || IDF_TARGET_ESP32C3 || IDF_TARGET_ESP32C6 || IDF_TARGET_ESP32H2
+        default CF_LED_GPIO
+        config CF_LED_GPIO
+            bool "一般 LED (GPIO 高低电位)"
+        config CF_LED_WS2812
+            bool "WS2812 RGB 彩灯 (led_strip / RMT)"
+    endchoice
+
+    config CF_LED_GPIO_NUM
+        int "LED GPIO 编号"
+        range 0 54
+        default 48 if IDF_TARGET_ESP32S3
+        default 8 if IDF_TARGET_ESP32C3 || IDF_TARGET_ESP32C6 || IDF_TARGET_ESP32H2
+        default 18 if IDF_TARGET_ESP32S2
+        default 2
+        help
+            ESP32-S3-DevKitC-1 v1.0 的 WS2812 在 GPIO48，v1.1 在 GPIO38。
+            一般 ESP32 DevKit 板载蓝灯多在 GPIO2。
+
+    config CF_BUTTON_GPIO_NUM
+        int "按键 GPIO 编号 (BOOT 键)"
+        range 0 54
+        default 9 if IDF_TARGET_ESP32C3 || IDF_TARGET_ESP32C6 || IDF_TARGET_ESP32H2
+        default 0
+
+endmenu

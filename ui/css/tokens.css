@@ -1,0 +1,79 @@
+/* ChipForge 设计变量 — 所有颜色、间距、字体都从这里来 */
+:root,
+[data-theme="dark"] {
+  --bg: #0f1218;
+  --bg-2: #12161d;
+  --panel: #161b23;
+  --panel-2: #1b212b;
+  --panel-3: #222a36;
+  --line: #262e3b;
+  --line-2: #323c4c;
+  --text: #e6e9ef;
+  --text-2: #b8c0cc;
+  --muted: #8591a3;
+  --faint: #5b6678;
+
+  --accent: #ff7a1a;
+  --accent-2: #ffb347;
+  --accent-soft: rgba(255, 122, 26, 0.14);
+  --accent-text: #1a0d02;
+  --grad: linear-gradient(135deg, #ffb347 0%, #ff7a1a 55%, #ff5f1f 100%);
+
+  --ok: #30c27b;
+  --ok-soft: rgba(48, 194, 123, 0.14);
+  --warn: #f0b429;
+  --warn-soft: rgba(240, 180, 41, 0.14);
+  --err: #f0524f;
+  --err-soft: rgba(240, 82, 79, 0.14);
+  --info: #4ea1ff;
+  --info-soft: rgba(78, 161, 255, 0.14);
+
+  --term-bg: #0b0e13;
+  --shadow: 0 18px 50px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.25);
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --bg: #f4f5f8;
+  --bg-2: #eef0f4;
+  --panel: #ffffff;
+  --panel-2: #f8f9fb;
+  --panel-3: #eef1f5;
+  --line: #e2e6ec;
+  --line-2: #d3d9e2;
+  --text: #1b2130;
+  --text-2: #3a4456;
+  --muted: #667185;
+  --faint: #98a1b2;
+
+  --accent: #ec6a0c;
+  --accent-2: #ff9a3d;
+  --accent-soft: rgba(236, 106, 12, 0.1);
+  --accent-text: #ffffff;
+
+  --ok: #1f9d63;
+  --ok-soft: rgba(31, 157, 99, 0.1);
+  --warn: #c88a04;
+  --warn-soft: rgba(200, 138, 4, 0.12);
+  --err: #d93a37;
+  --err-soft: rgba(217, 58, 55, 0.1);
+  --info: #2b7fe0;
+  --info-soft: rgba(43, 127, 224, 0.1);
+
+  --term-bg: #10141b;
+  --shadow: 0 18px 50px rgba(20, 30, 50, 0.16), 0 2px 8px rgba(20, 30, 50, 0.08);
+  --shadow-sm: 0 4px 14px rgba(20, 30, 50, 0.08);
+  color-scheme: light;
+}
+
+:root {
+  --font: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Microsoft JhengHei UI", "PingFang SC", system-ui, sans-serif;
+  --mono: "Cascadia Code", "Cascadia Mono", "JetBrains Mono", Consolas, "Microsoft YaHei UI", monospace;
+  --r-sm: 6px;
+  --r: 10px;
+  --r-lg: 14px;
+  --sidebar: 228px;
+  --topbar: 56px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}

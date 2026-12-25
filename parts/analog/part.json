@@ -1,0 +1,12 @@
+{
+  "title": "旋钮 / 类比感测器 (ADC)",
+  "category": "输入",
+  "interface": "ADC",
+  "order": 2,
+  "desc": "读取电位器、光敏电阻、土壤湿度等类比讯号，自动校正成 mV。",
+  "hardware": "电位器：两端接 3V3 与 GND，中间脚接 ADC1 脚位 (Wi-Fi 开启时不要用 ADC2)",
+  "requires": [
+    "esp_adc"
+  ],
+  "usage": "#include \"cf_analog.h\"\n\ncf_analog_init(CONFIG_CF_ANALOG_GPIO);\nint mv = cf_analog_read_mv();   // 0 ~ 约 3100 mV\nprintf(\"pot=%d\\n\", mv);         // 打开监视器的「绘图」就能看到曲线"
+}

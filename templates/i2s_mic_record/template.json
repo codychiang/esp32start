@@ -1,0 +1,11 @@
+{
+  "title": "I2S 麦克风录音",
+  "description": "接 INMP441 数位麦克风，即时在终端显示音量条与 dBFS，检查接线与底噪。",
+  "long": "AI 语音的第一步：把声音收进来。使用 I2S 标准模式读取 INMP441 (24-bit)，转成 16-bit、16 kHz 单声道，每 100 ms 计算 RMS 音量。可在 menuconfig → ChipForge Audio 修改脚位与数位增益。",
+  "category": "audio",
+  "level": "入门",
+  "order": 10,
+  "targets": ["esp32s3", "esp32", "esp32c3", "esp32c6", "esp32s2"],
+  "hardware": ["INMP441 I2S 麦克风模组", "杜邦线 × 6"],
+  "lesson": "06-i2s-microphone"
+}
