@@ -507,3 +507,6 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .gp-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; border: 1px solid var(--line); background: var(--panel-2); vertical-align: -1px; }
 .gp-dot.on { background: var(--ok-soft); border-color: var(--ok); }
 .gp-dot.out { box-shadow: inset 0 -3px 0 var(--accent); }
+
+/* 程式码区块 */
+pre.code { font: 12.5px/1.55 var(--mono); background: var(--term-bg); color: #d5dae3; border-radius: 10px; padding: 10px 12px; overflow: auto; border: 1px solid var(--line); white-space: pre; margin: 6px 0 0; }

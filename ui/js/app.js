@@ -30,8 +30,9 @@ import devicePage from './pages/device.js';
 import filesPage from './pages/files.js';
 import convertPage from './pages/convert.js';
 import healthPage from './pages/health.js';
+import netPage from './pages/net.js';
 
-[home, wizard, projects, aiPage, partsPage, monitor, runtimePage, devicePage, filesPage, healthPage, audio, debug, pinsPage, powerPage, toolbox, convertPage, diagnostics, productionPage, update, learnPage, manualPage, settings].forEach(register);
+[home, wizard, projects, aiPage, partsPage, monitor, runtimePage, devicePage, filesPage, healthPage, netPage, audio, debug, pinsPage, powerPage, toolbox, convertPage, diagnostics, productionPage, update, learnPage, manualPage, settings].forEach(register);
 
 async function runAction(action) {
   if (!state.activeProject) { toast('请先在顶部选择项目', 'warn'); go('projects'); return; }
@@ -125,6 +126,7 @@ function bindShortcuts() {
   addCommand({ title: '设备检视器：读取内存', icon: 'chip', run: () => go('device', { tab: 'mem' }) });
   addCommand({ title: '档案管理：板子上的档案', icon: 'folder', run: () => go('files') });
   addCommand({ title: '导入现有的 ESP-IDF 项目', icon: 'upload', run: async () => { const r = await api.project_import(); if (r.ok !== false && !r.cancelled) { await refreshProjects(); go('projects'); } } });
+  addCommand({ title: '网络工具 / MQTT 测试服务器', icon: 'globe', run: () => go('net') });
   addCommand({ title: '健康监看 / 汇出测试报告', icon: 'heart', run: () => go('health') });
   addCommand({ title: '板子改造精灵 (DAPLink → 开发板)', icon: 'board', run: () => go('convert') });
   addCommand({ title: '问 AI 助手', icon: 'sparkles', key: 'Ctrl I', run: () => go('ai') });
@@ -150,7 +152,7 @@ async function boot() {
   applyTheme(state.config.theme || 'dark');
   buildNav([
     { title: '', items: ['home', 'wizard', 'projects', 'parts', 'ai'] },
-    { title: '监视与除错', items: ['monitor', 'runtime', 'health', 'device', 'files', 'audio', 'debug', 'pins', 'toolbox', 'convert', 'diagnostics'] },
+    { title: '监视与除错', items: ['monitor', 'runtime', 'health', 'net', 'device', 'files', 'audio', 'debug', 'pins', 'toolbox', 'convert', 'diagnostics'] },
     { title: '设计与出货', items: ['power', 'production'] },
     { title: '环境', items: ['update'] },
     { title: '学习', items: ['learn', 'manual'] },

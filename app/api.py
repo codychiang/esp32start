@@ -28,6 +28,7 @@ from .core import (
     ide,
     idf_env,
     installer,
+    nettools,
     ota,
     partitions,
     parts,
@@ -507,6 +508,52 @@ class Api:
     @safe
     def live_period(self, sec: float):
         live.set_period(sec)
+
+    # ================================================================ 网络工具
+    @safe
+    def mqtt_start(self, port: int = 1883):
+        return nettools.broker.start(port)
+
+    @safe
+    def mqtt_stop(self):
+        nettools.broker.stop()
+
+    @safe
+    def mqtt_status(self):
+        return nettools.broker.status()
+
+    @safe
+    def mqtt_publish(self, topic: str, payload: str, retain: bool = False):
+        if not nettools.broker.running:
+            raise ValueError("请先启动 MQTT 测试服务器")
+        if not topic or "+" in topic or "#" in topic:
+            raise ValueError("主题不能空白，也不能含 + 或 #")
+        return {"ok": True, "to": nettools.broker.publish(topic, payload.encode("utf-8"), retain)}
+
+    @safe
+    def net_open(self, mode: str, host: str, port: int, local_port: int | None = None):
+        return nettools.console.open(mode, host, port, local_port)
+
+    @safe
+    def net_send(self, text: str, as_hex: bool = False, eol: str = ""):
+        if as_hex:
+            data = bytes.fromhex(text.replace(" ", "").replace("0x", ""))
+        else:
+            data = (text + {"lf": "\n", "crlf": "\r\n", "": ""}.get(eol, "")).encode("utf-8")
+        return nettools.console.send(data)
+
+    @safe
+    def net_close(self):
+        nettools.console.close()
+        return nettools.console.status()
+
+    @safe
+    def net_status(self):
+        return {**nettools.console.status(), "ips": nettools.local_ips()}
+
+    @safe
+    def http_test(self, method: str, url: str, headers: dict | None = None, body: str = ""):
+        return nettools.http_request(method, url, headers, body)
 
     # ================================================================ USB 驱动
     @safe
