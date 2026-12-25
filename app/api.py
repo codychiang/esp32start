@@ -467,8 +467,8 @@ class Api:
         return debugger.status()
 
     @safe
-    def jtag_start(self, name: str, iface: str = "builtin", break_at_main: bool = True):
-        return debugger.start(name, iface, break_at_main)
+    def jtag_start(self, name: str, iface: str = "builtin", break_at_main: bool = True, safe: bool = False):
+        return debugger.start(name, iface, break_at_main, safe)
 
     @safe
     def jtag_stop(self):

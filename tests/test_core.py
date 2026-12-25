@@ -429,3 +429,21 @@ def test_device_partition_parser():
     assert [(p["label"], p["subtype"]) for p in parts] == [("nvs", "nvs"), ("ota_0", "ota_0"), ("storage", "spiffs")]
     assert device.register_map("esp32s3")[0]["addr"] == 0x60004004
     assert all("1_REG" not in r["name"] for r in device.register_map("esp32c3"))
+
+
+def test_jtag_openocd_args():
+    from app.core.jtag_debug import iface_notes, openocd_args
+
+    assert openocd_args("esp32s3", "builtin") == ["-f", "board/esp32s3-builtin.cfg"]
+    a = openocd_args("esp32", "ch347")
+    assert a[:4] == ["-c", "adapter driver ch347", "-c", "transport select jtag"] and "target/esp32.cfg" in a
+    assert openocd_args("esp32", "bridge") == ["-f", "board/esp32-bridge.cfg"]
+    safe = openocd_args("esp32s3", "builtin", safe=True)
+    assert safe[:4] == ["-c", "set ESP_RTOS none", "-c", "set ESP_FLASH_SIZE 0"] and safe[-1].startswith("adapter speed")
+    import pytest
+
+    with pytest.raises(ValueError):
+        openocd_args("esp32", "builtin")
+    assert iface_notes("esp32s3", "builtin") == []
+    assert any("eFuse" in n for n in iface_notes("esp32s3", "ch347"))
+    assert any("GPIO13" in n for n in iface_notes("esp32", "ch347"))

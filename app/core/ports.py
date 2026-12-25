@@ -16,6 +16,10 @@ KNOWN = {
     (0x1A86, 0x7523): ("CH340", "WCH CH340"),
     (0x1A86, 0x55D4): ("CH9102", "WCH CH9102/CH343"),
     (0x1A86, 0x55D3): ("CH343", "WCH CH343"),
+    (0x1A86, 0x55DD): ("CH347", "WCH CH347T (UART + JTAG/SWD)"),
+    (0x1A86, 0x55DE): ("CH347", "WCH CH347F (UART + JTAG/SWD)"),
+    (0x1A86, 0x55E7): ("CH347", "WCH CH347 (UART + JTAG/SWD)"),
+    (0x303A, 0x1002): ("USB-Bridge", "ESP esp-usb-bridge 除错器 (JTAG + UART)"),
     (0x303A, 0x1001): ("USB-JTAG", "ESP 内置 USB-Serial/JTAG (S3/C3/C6/H2)"),
     (0x303A, 0x0002): ("USB-OTG", "ESP32-S2/S3 USB OTG CDC"),
     (0x303A, 0x4001): ("USB-OTG", "ESP TinyUSB CDC"),
@@ -30,6 +34,7 @@ DRIVER_LINKS = {
     "CH343": "https://www.wch.cn/downloads/CH343SER_EXE.html",
     "USB-JTAG": "https://docs.espressif.com/projects/esp-idf/zh_CN/latest/esp32s3/api-guides/jtag-debugging/configure-builtin-jtag.html",
     "FT2232": "https://zadig.akeo.ie/",
+    "CH347": "https://www.wch.cn/downloads/CH343SER_EXE.html",
 }
 
 BUSY_SUSPECTS = (
@@ -95,6 +100,28 @@ def problem_devices() -> list[dict]:
             }
         )
     return out
+
+
+CH347_PIDS = ("55DD", "55DE", "55E7")
+LIBUSB_SERVICES = {"winusb", "libusbk", "libusb0"}
+
+
+def ch347_status() -> dict:
+    """CH347 是否插着、JTAG 介面是否已是 libusb 可用的驱动 (WinUSB/libusbK)."""
+    ps = (
+        "Get-CimInstance Win32_PnPEntity | Where-Object { $_.DeviceID -match 'VID_1A86&PID_(55DD|55DE|55E7)' } | "
+        "Select-Object Name,DeviceID,Service,ConfigManagerErrorCode | ConvertTo-Json -Compress"
+    )
+    try:
+        p = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, timeout=20, creationflags=CREATE_NO_WINDOW)
+        txt = decode(p.stdout).strip()
+        items = [] if not txt else json.loads(txt)
+        items = items if isinstance(items, list) else [items]
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return {"present": False, "libusb": False, "items": [], "error": "无法查询装置"}
+    ok = any((it.get("Service") or "").lower() in LIBUSB_SERVICES for it in items)
+    return {"present": bool(items), "libusb": ok,
+            "items": [{"name": it.get("Name"), "service": it.get("Service"), "device_id": it.get("DeviceID")} for it in items]}
 
 
 def port_busy(port: str) -> bool:

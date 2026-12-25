@@ -93,7 +93,7 @@ export default {
   renderBoards() {
     const w = $('#st-boards', this.box);
     w.innerHTML = state.boards.map((b) => `<div class="item"><span class="dot ${b.id === state.activeBoard ? 'ok' : ''}"></span>
-      <div class="grow"><b>${esc(b.name)}</b> ${b.id === state.activeBoard ? '<span class="badge ok">使用中</span>' : ''}<div class="muted small">${esc((state.targets[b.target] || {}).label || b.target)} · ${esc(b.port || '未设串口')} · JTAG: ${b.jtag === 'builtin' ? '内置' : 'ESP-Prog'}</div></div>
+      <div class="grow"><b>${esc(b.name)}</b> ${b.id === state.activeBoard ? '<span class="badge ok">使用中</span>' : ''}<div class="muted small">${esc((state.targets[b.target] || {}).label || b.target)} · ${esc(b.port || '未设串口')} · JTAG: ${({ builtin: '内置', 'esp-prog': 'ESP-Prog', ch347: 'CH347', bridge: 'esp-usb-bridge' })[b.jtag] || b.jtag}</div></div>
       ${b.id !== state.activeBoard ? `<button class="btn btn-sm" data-use="${b.id}">使用</button>` : ''}<button class="btn btn-sm btn-ghost" data-edit="${b.id}">编辑</button>
       ${state.boards.length > 1 ? `<button class="btn btn-sm btn-ghost btn-danger" data-del="${b.id}">${icon('trash', 'sm')}</button>` : ''}</div>`).join('');
     $$('[data-use]', w).forEach((b) => (b.onclick = async () => { await api.board_select(b.dataset.use); await refreshBoards(); this.renderBoards(); }));
@@ -105,7 +105,7 @@ export default {
     const body = el(`<div><div class="field"><label>名称</label><input class="input" id="eb-name" value="${esc(b.name)}"></div>
       <div class="grid c2"><div class="field"><label>芯片</label><select class="input" id="eb-target">${Object.entries(state.targets).map(([k, t]) => `<option value="${k}" ${k === b.target ? 'selected' : ''}>${t.label}</option>`).join('')}</select></div>
       <div class="field"><label>串口</label><select class="input" id="eb-port"><option value="">(未设定)</option>${state.ports.map((p) => `<option ${p.port === b.port ? 'selected' : ''}>${esc(p.port)}</option>`).join('')}${b.port && !state.ports.some((p) => p.port === b.port) ? `<option selected>${esc(b.port)}</option>` : ''}</select></div></div>
-      <div class="field"><label>JTAG 介面</label><select class="input" id="eb-jtag"><option value="builtin" ${b.jtag === 'builtin' ? 'selected' : ''}>芯片内置 USB-JTAG</option><option value="esp-prog" ${b.jtag === 'esp-prog' ? 'selected' : ''}>ESP-Prog / FT2232</option></select></div></div>`);
+      <div class="field"><label>JTAG 介面</label><select class="input" id="eb-jtag"><option value="builtin" ${b.jtag === 'builtin' ? 'selected' : ''}>芯片内置 USB-JTAG</option><option value="esp-prog" ${b.jtag === 'esp-prog' ? 'selected' : ''}>ESP-Prog / FT2232</option><option value="ch347" ${b.jtag === 'ch347' ? 'selected' : ''}>WCH CH347</option><option value="bridge" ${b.jtag === 'bridge' ? 'selected' : ''}>ESP32-S2/S3 当除错器 (esp-usb-bridge)</option></select></div></div>`);
     const foot = el(`<div class="btn-row"><button class="btn" data-c>取消</button><button class="btn btn-primary" data-o>储存</button></div>`);
     const m = modal({ title: b.id ? '编辑开发板' : '新增开发板', body, footer: foot });
     $('[data-c]', foot).onclick = () => m.close();

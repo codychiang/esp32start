@@ -110,6 +110,17 @@ def _serial_checks() -> list[dict]:
     for pr in probs:
         out.append(_c("driver", f"驱动: {pr['name']}", "error", f"装置有问题 (代码 {pr['code']})" + (" — 这是 USB-JTAG 介面" if pr["is_jtag_interface"] else ""),
                       {"type": "link", "url": pr["link"], "label": "下载驱动"} if pr.get("link") else None, "开发板"))
+    if config.active_board().get("jtag") == "ch347":
+        cs = ports.ch347_status()
+        if not cs["present"]:
+            out.append(_c("ch347", "CH347 除错器", "warn", "开发板设定使用 CH347，但目前没有侦测到 (VID 1A86, PID 55DD/55DE/55E7)。", group="开发板"))
+        elif not cs["libusb"]:
+            names = ", ".join(f"{i['name']} [{i['service'] or '无驱动'}]" for i in cs["items"])
+            out.append(_c("ch347", "CH347 除错器", "error",
+                          "已插入，但 JTAG 介面不是 WinUSB，OpenOCD 无法使用。用 Zadig (Options → List All Devices) 选 CH347 里「不是 COM 口」的那个介面，换成 WinUSB。目前: " + names,
+                          {"type": "link", "url": "https://zadig.akeo.ie/", "label": "下载 Zadig"}, "开发板"))
+        else:
+            out.append(_c("ch347", "CH347 除错器", "ok", "已插入，JTAG 介面驱动可供 OpenOCD 使用", group="开发板"))
     port = config.active_board().get("port")
     if port:
         if port not in [p["port"] for p in plist]:

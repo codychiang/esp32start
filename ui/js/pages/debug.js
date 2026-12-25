@@ -17,6 +17,7 @@ export default {
       <div class="dbg-toolbar">
         <select class="input" id="dg-iface" style="width:300px"></select>
         <label class="check small"><input type="checkbox" id="dg-main" checked>停在 app_main</label>
+        <label class="check small" title="关闭 FreeRTOS 任务感知与 flash 软件断点、降低 JTAG 速度。连线常断、单步卡住时打开。"><input type="checkbox" id="dg-safe">稳定模式</label>
         <button class="btn btn-primary" id="dg-start">${icon('play', 'sm')}开始除错</button>
         <span class="tb-sep"></span>
         <button class="btn btn-sm" data-c="continue" title="继续 (F8)">${icon('play', 'sm')}继续</button>
@@ -28,7 +29,7 @@ export default {
         <span class="grow"></span><span class="dot" id="dg-dot"></span><b id="dg-state">未启动</b>
       </div>
       <div class="src" id="dg-src"><div class="empty" style="margin-top:8vh">${emptyArt('bug')}<h4>JTAG 断点除错</h4>
-        <p class="small">ESP32-S3 / C3 / C6 只要一条 USB 线就能用内置 USB-JTAG。<br>建议先在「项目 → 常用设置」把编译最佳化改为 <b>Debug (-Og)</b> 并重新烧录。</p></div></div>
+        <p class="small">ESP32-S3 / C3 / C6 只要一条 USB 线就能用内置 USB-JTAG。<br>建议先在「项目 → 常用设置」把编译最佳化改为 <b>Debug (-Og)</b> 并重新烧录。</p><div id="dg-note" class="small" style="text-align:left;max-width:640px;margin:12px auto 0"></div></div></div>
       <div class="dbg-side">
         <h5>源文件</h5><select class="input" id="dg-files" style="width:100%"></select>
         <h5>调用堆栈</h5><div id="dg-stack" class="muted small">—</div>
@@ -59,6 +60,11 @@ export default {
     on('jtag.breakpoints', (bps) => this.renderBps(bps));
     const st = await api.jtag_status();
     $('#dg-iface', box).innerHTML = Object.entries(st.interfaces).map(([k, v]) => `<option value="${k}" ${k === (board().jtag || 'builtin') ? 'selected' : ''}>${esc(v)}</option>`).join('');
+    this.notes = st.notes || {};
+    $('#dg-safe', box).checked = localStorage.getItem('cf.jtagSafe') === '1';
+    $('#dg-safe', box).onchange = (e) => localStorage.setItem('cf.jtagSafe', e.target.checked ? '1' : '0');
+    $('#dg-iface', box).onchange = () => this.renderNote();
+    this.renderNote();
     this.setState({ state: st.state });
   },
   async show() {
@@ -70,13 +76,20 @@ export default {
     if (!this.file && files?.length) { const main = files.find((f) => /main\.(c|cpp)$/.test(f)) || files[0]; sel.value = main; this.openFile(main); }
   },
 
+  renderNote() {
+    const el = $('#dg-note', this.box);
+    if (!el) return;
+    const ns = (this.notes || {})[$('#dg-iface', this.box).value] || [];
+    el.innerHTML = ns.map((n) => `<div class="hint ${/eFuse/.test(n) ? 'warn' : ''}" style="margin-top:6px">${esc(n)}</div>`).join('');
+  },
+
   async toggle() {
     if (this.dbgState !== 'idle') { await api.jtag_stop(); return; }
     const p = state.activeProject;
     if (!p) return toast('请先选择项目', 'warn');
     $('#dg-log', this.box).innerHTML = '';
     $('#dg-start', this.box).disabled = true;
-    const r = await api.jtag_start(p, $('#dg-iface', this.box).value, $('#dg-main', this.box).checked);
+    const r = await api.jtag_start(p, $('#dg-iface', this.box).value, $('#dg-main', this.box).checked, $('#dg-safe', this.box).checked);
     $('#dg-start', this.box).disabled = false;
     if (r.ok === false) toast(r.error, 'err', '无法启动除错');
   },
