@@ -17,6 +17,7 @@ from .config import config
 from .core import (
     ai,
     audio,
+    convert,
     coredump,
     device,
     diagnostics,
@@ -450,8 +451,17 @@ class Api:
         return toolbox.erase(port)
 
     @safe
-    def toolbox_backup(self, port: str):
-        return toolbox.backup(port)
+    def toolbox_backup(self, port: str, label: str = "flash-backup"):
+        return toolbox.backup(port, label)
+
+    # ================================================================ 板子改造精灵
+    @safe
+    def convert_scan(self):
+        return convert.scan()
+
+    @safe
+    def convert_setup(self, name: str, port: str, chip: dict, project_name: str = "my_board"):
+        return convert.setup_board(name, port, chip, project_name)
 
     @safe
     def toolbox_write(self, port: str, file: str, offset: str = "0x0", erase_all: bool = False):

@@ -457,3 +457,17 @@ def test_gdbstub_helpers():
     assert is_stop_packet(b"log...$T05#%02x more" % (sum(pk) & 0xFF))
     assert not is_stop_packet(b"$T05#00")
     assert not is_stop_packet(b"price $T is #12")
+
+
+def test_convert_classify():
+    from app.core import convert
+
+    items = [
+        {"Name": "USB JTAG/serial debug unit", "DeviceID": "USB\\VID_303A&PID_1001&MI_00\\x", "ConfigManagerErrorCode": 0},
+        {"Name": "CMSIS-DAP v2", "DeviceID": "USB\\VID_1234&PID_5678\\y", "ConfigManagerErrorCode": 0},
+        {"Name": "TinyUSB", "DeviceID": "USB\\VID_303A&PID_4002\\z", "ConfigManagerErrorCode": 0},
+        {"Name": "Bluetooth", "DeviceID": "USB\\VID_8087&PID_0033\\b", "ConfigManagerErrorCode": 0},
+    ]
+    kinds = [d["kind"] for d in convert.classify(items)]
+    assert kinds == ["esp_usb_jtag", "dap", "esp_app"]
+    assert convert._flash_label("8MB") == "8MB" and convert._flash_label("?") is None

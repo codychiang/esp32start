@@ -1,0 +1,11 @@
+{
+  "title": "板子体检 (陌生板子探索)",
+  "description": "印出芯片资讯，侦测 BOOT 键 (GPIO0)，轮流闪烁常用 GPIO，帮你找出未知板子的 LED 与按键接在哪。",
+  "long": "适合拿到没有原理图的板子 (例如改造的 DAPLink)。开机印出芯片、Flash、PSRAM、MAC；每 0.2 秒检查所有可读 GPIO 的电平变化 (按下按键时会印出是哪一脚)；并依序让候选 GPIO 输出高低电平各 1 秒，观察哪颗 LED 在闪，序列埠会同时印出目前是哪一脚。",
+  "category": "basic",
+  "level": "入门",
+  "order": 2,
+  "targets": ["esp32s3", "esp32", "esp32c3", "esp32c6", "esp32s2"],
+  "hardware": ["任一 ESP32 开发板 (含没有原理图的板子)"],
+  "lesson": "04-gpio-blink"
+}

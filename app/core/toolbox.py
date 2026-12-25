@@ -69,10 +69,11 @@ def erase(port: str) -> dict:
     return tasks.start("erase", "擦除整片 Flash", lambda t: _esptool(t, port, ["erase-flash"]) and None, group="serial")
 
 
-def backup(port: str) -> dict:
+def backup(port: str, label: str = "flash-backup") -> dict:
     d = paths.ROOT / "backups"
     d.mkdir(exist_ok=True)
-    out = d / time.strftime("flash-backup-%Y%m%d-%H%M%S.bin")
+    label = re.sub(r"[^\w.-]+", "_", label)[:60] or "flash-backup"
+    out = d / time.strftime(f"{label}-%Y%m%d-%H%M%S.bin")
 
     def job(task: Task):
         _esptool(task, port, ["-b", "921600", "read-flash", "0", "ALL", str(out)])
