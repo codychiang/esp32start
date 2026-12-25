@@ -186,6 +186,7 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .logview .l-tr { color: #8b95a6; }
 .hint { display: flex; gap: 12px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); margin-bottom: 10px; border-left: 3px solid var(--err); }
 .hint.warn { border-left-color: var(--warn); }
+.hint.info { border-left-color: var(--info); }
 .hint .t { font-weight: 650; }
 .hint .c { color: var(--text-2); font-size: 13px; margin: 2px 0 6px; }
 .hint .f { font-size: 13px; white-space: pre-wrap; background: var(--bg-2); border-radius: 8px; padding: 8px 10px; }

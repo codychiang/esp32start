@@ -29,8 +29,9 @@ export default {
         <span class="grow"></span><span class="dot" id="dg-dot"></span><b id="dg-state">未启动</b>
       </div>
       <div class="src" id="dg-src"><div class="empty" style="margin-top:8vh">${emptyArt('bug')}<h4>JTAG 断点除错</h4>
-        <p class="small">ESP32-S3 / C3 / C6 只要一条 USB 线就能用内置 USB-JTAG。<br>建议先在「项目 → 常用设置」把编译最佳化改为 <b>Debug (-Og)</b> 并重新烧录。</p><div id="dg-note" class="small" style="text-align:left;max-width:640px;margin:12px auto 0"></div></div></div>
+        <p class="small">ESP32-S3 / C3 / C6 只要一条 USB 线就能用内置 USB-JTAG。<br>建议先在「项目 → 常用设置」把编译最佳化改为 <b>Debug (-Og)</b> 并重新烧录。</p></div></div>
       <div class="dbg-side">
+        <div id="dg-note" class="small"></div>
         <h5>源文件</h5><select class="input" id="dg-files" style="width:100%"></select>
         <h5>调用堆栈</h5><div id="dg-stack" class="muted small">—</div>
         <h5>局部变数</h5><div id="dg-locals" class="kv"><span class="muted">—</span></div>
@@ -80,7 +81,7 @@ export default {
     const el = $('#dg-note', this.box);
     if (!el) return;
     const ns = (this.notes || {})[$('#dg-iface', this.box).value] || [];
-    el.innerHTML = ns.map((n) => `<div class="hint ${/eFuse/.test(n) ? 'warn' : ''}" style="margin-top:6px">${esc(n)}</div>`).join('');
+    el.innerHTML = ns.length ? '<h5>接线与注意</h5>' + ns.map((n) => `<div class="hint ${/eFuse/.test(n) ? 'warn' : 'info'}" style="margin-top:6px">${esc(n)}</div>`).join('') : '';
   },
 
   async toggle() {

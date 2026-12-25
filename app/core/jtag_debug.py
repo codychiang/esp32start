@@ -27,8 +27,8 @@ BUILTIN_CFG = {
 INTERFACES = {
     "builtin": "芯片内置 USB-JTAG (S3/C3/C6/H2，只接一条 USB)",
     "esp-prog": "ESP-Prog / FT2232 外接 JTAG",
-    "ch347": "WCH CH347 外接 JTAG (硬件 JTAG，默认 15 MHz)",
-    "bridge": "ESP32-S2/S3 当除错器 (esp-usb-bridge 固件)",
+    "ch347": "WCH CH347 外接 JTAG",
+    "bridge": "S2/S3 当除错器 (esp-usb-bridge)",
 }
 
 # 外接 JTAG 接线 (除错器 → 目标芯片 GPIO)
