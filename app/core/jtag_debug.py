@@ -130,6 +130,7 @@ class JtagDebugger:
         self.breakpoints: dict[str, dict] = {}
         self._oocd_ready = threading.Event()
         self.stub_port: str | None = None
+        self.watchpoints: dict[str, dict] = {}
         self.stub_baud = 115200
 
     # ------------------------------------------------------- 启动 / 停止
@@ -278,6 +279,7 @@ class JtagDebugger:
         if self.oocd:
             kill_tree(self.oocd.pid)
         self.gdb = self.oocd = None
+        self.watchpoints = {}
         if stub_port:
             self._resume_stub(stub_port)
         self.stub_port = None
@@ -364,7 +366,15 @@ class JtagDebugger:
         elif msg == "stopped":
             frame = payload.get("frame") or {}
             reason = payload.get("reason", "")
-            self._set_state("stopped", {"reason": reason, "frame": _frame(frame)})
+            extra = {"reason": reason, "frame": _frame(frame)}
+            if "watchpoint" in reason:
+                wpt = payload.get("wpt") or payload.get("hw-awpt") or payload.get("hw-rwpt") or {}
+                val = payload.get("value") or {}
+                extra["watch"] = {"expr": wpt.get("exp"), "old": val.get("old"), "new": val.get("new"), "value": val.get("value")}
+            elif reason == "watchpoint-scope":
+                self.watchpoints.pop(str(payload.get("wpnum")), None)
+                bus.emit("jtag.watchpoints", list(self.watchpoints.values()))
+            self._set_state("stopped", extra)
             threading.Thread(target=self._after_stop, args=(frame,), daemon=True).start()
         elif msg in ("breakpoint-created", "breakpoint-modified", "breakpoint-deleted"):
             bus.emit("jtag.breakpoints", self.list_breakpoints())
@@ -430,6 +440,32 @@ class JtagDebugger:
         vs = ((r.get("payload") or {}).get("variables")) or []
         return [{"name": v.get("name"), "type": v.get("type"), "value": v.get("value", "{…}"), "arg": v.get("arg") == "1"} for v in vs]
 
+    # ------------------------------------------------------- 资料断点 (watchpoint)
+    def watch_add(self, expr: str, mode: str = "write") -> dict:
+        """mode: write (被写入时停) / read / access. ESP32 只有 2 个硬件 watchpoint."""
+        if not self.gdb:
+            return {"ok": False, "error": "请先开始除错"}
+        if self.state == "running":
+            return {"ok": False, "error": "请先暂停程序再设定资料断点"}
+        flag = {"write": "", "read": "-r ", "access": "-a "}.get(mode, "")
+        safe = expr.replace("\\", "\\\\").replace('"', '\\"')
+        r = self.cmd(f'-break-watch {flag}"{safe}"')
+        if r.get("message") == "error":
+            return {"ok": False, "error": (r.get("payload") or {}).get("msg")}
+        p = r.get("payload") or {}
+        wp = p.get("wpt") or p.get("hw-rwpt") or p.get("hw-awpt") or {}
+        num = str(wp.get("number"))
+        self.watchpoints[num] = {"number": num, "expr": expr, "mode": mode}
+        bus.emit("jtag.watchpoints", list(self.watchpoints.values()))
+        return {"ok": True, "watchpoints": list(self.watchpoints.values())}
+
+    def watch_delete(self, number: str) -> dict:
+        if self.gdb and self.state != "running":
+            self.cmd(f"-break-delete {number}")
+        self.watchpoints.pop(str(number), None)
+        bus.emit("jtag.watchpoints", list(self.watchpoints.values()))
+        return {"ok": True, "watchpoints": list(self.watchpoints.values())}
+
     def evaluate(self, expr: str) -> dict:
         safe = expr.replace("\\", "\\\\").replace('"', '\\"')
         r = self.cmd(f'-data-evaluate-expression "{safe}"')
@@ -471,7 +507,7 @@ class JtagDebugger:
         return config.active_board().get("target", "esp32s3")
 
     def status(self) -> dict:
-        return {"state": self.state, "project": self.project, "breakpoints": self.list_breakpoints(), "interfaces": INTERFACES, "notes": {k: iface_notes(self._target_hint(), k) for k in INTERFACES},
+        return {"state": self.state, "project": self.project, "breakpoints": self.list_breakpoints(), "watchpoints": list(self.watchpoints.values()), "interfaces": INTERFACES, "notes": {k: iface_notes(self._target_hint(), k) for k in INTERFACES},
                 "iface": config.active_board().get("jtag", "builtin")}
 
 

@@ -42,6 +42,7 @@ from .core import (
     toolbox,
     updater,
 )
+from .core.health import health
 from .core.jtag_debug import debugger, list_sources, read_source
 from .core.runner import history_list, tasks
 from .core.serial_monitor import monitor
@@ -455,6 +456,32 @@ class Api:
     def toolbox_backup(self, port: str, label: str = "flash-backup"):
         return toolbox.backup(port, label)
 
+    # ================================================================ 健康监看
+    @safe
+    def health_snapshot(self):
+        return health.snapshot()
+
+    @safe
+    def health_reset(self):
+        health.reset()
+
+    @safe
+    def health_report(self):
+        f = health.report()
+        return {"ok": True, "path": str(f)}
+
+    @safe
+    def health_lines(self, tag: str | None = None, level: str | None = None):
+        return health.tag_lines(tag, level)
+
+    @safe
+    def health_triggers(self):
+        return config.get("monitor.triggers", []) or []
+
+    @safe
+    def health_triggers_save(self, triggers: list):
+        return health.save_triggers(triggers)
+
     # ================================================================ USB 驱动
     @safe
     def drivers_status(self):
@@ -501,6 +528,14 @@ class Api:
     @safe
     def jtag_toggle_bp(self, file: str, line: int):
         return debugger.toggle_breakpoint(file, int(line))
+
+    @safe
+    def jtag_watch_add(self, expr: str, mode: str = "write"):
+        return debugger.watch_add(expr, mode)
+
+    @safe
+    def jtag_watch_delete(self, number: str):
+        return debugger.watch_delete(number)
 
     @safe
     def jtag_eval(self, expr: str):

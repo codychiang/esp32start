@@ -16,6 +16,7 @@ from ..config import config
 from ..events import bus
 from . import backtrace, coredump, error_kb, idf_env, project
 from .audio import AudioStream
+from .health import health
 
 IP_RE = re.compile(r"CHIPFORGE_IP=(\d+\.\d+\.\d+\.\d+)")
 OTA_VER_RE = re.compile(r"CHIPFORGE_FW=([\w\.\-]+)")
@@ -199,6 +200,7 @@ class SerialMonitor:
             return
         data["t"] = time.time()
         self.last_telemetry = data
+        health.telemetry(data)
         bus.emit("telemetry", data)
 
     def _reconnect(self) -> bool:
@@ -228,6 +230,10 @@ class SerialMonitor:
             self._linebuf = ""
         for raw in lines:
             line = raw.rstrip("\r")
+            try:
+                health.feed(line)
+            except Exception:  # noqa: BLE001 - 分析失败不能影响监视器
+                pass
             if config.get("monitor.decode_backtrace", True):
                 res = self._crash.feed(line)
                 if res:

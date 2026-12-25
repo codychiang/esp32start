@@ -3,7 +3,7 @@ import { api, ready } from './api.js';
 import { on } from './bus.js';
 import { icon } from './icons.js';
 import { $, esc, toast } from './ui.js';
-import { register, buildNav, start, go, setBadge, currentPage } from './router.js';
+import { register, buildNav, start, go, setBadge, currentPage, onRoute } from './router.js';
 import { state, subscribe, board, refreshConfig, refreshBoards, refreshPorts, refreshProjects, refreshIdf } from './state.js';
 import { initTaskbar } from './tasks.js';
 import { initSounds, portsChanged, sound } from './sound.js';
@@ -29,8 +29,9 @@ import powerPage from './pages/power.js';
 import devicePage from './pages/device.js';
 import filesPage from './pages/files.js';
 import convertPage from './pages/convert.js';
+import healthPage from './pages/health.js';
 
-[home, wizard, projects, aiPage, partsPage, monitor, runtimePage, devicePage, filesPage, audio, debug, pinsPage, powerPage, toolbox, convertPage, diagnostics, productionPage, update, learnPage, manualPage, settings].forEach(register);
+[home, wizard, projects, aiPage, partsPage, monitor, runtimePage, devicePage, filesPage, healthPage, audio, debug, pinsPage, powerPage, toolbox, convertPage, diagnostics, productionPage, update, learnPage, manualPage, settings].forEach(register);
 
 async function runAction(action) {
   if (!state.activeProject) { toast('请先在顶部选择项目', 'warn'); go('projects'); return; }
@@ -124,6 +125,7 @@ function bindShortcuts() {
   addCommand({ title: '设备检视器：读取内存', icon: 'chip', run: () => go('device', { tab: 'mem' }) });
   addCommand({ title: '档案管理：板子上的档案', icon: 'folder', run: () => go('files') });
   addCommand({ title: '导入现有的 ESP-IDF 项目', icon: 'upload', run: async () => { const r = await api.project_import(); if (r.ok !== false && !r.cancelled) { await refreshProjects(); go('projects'); } } });
+  addCommand({ title: '健康监看 / 汇出测试报告', icon: 'heart', run: () => go('health') });
   addCommand({ title: '板子改造精灵 (DAPLink → 开发板)', icon: 'board', run: () => go('convert') });
   addCommand({ title: '问 AI 助手', icon: 'sparkles', key: 'Ctrl I', run: () => go('ai') });
   addCommand({ title: '立即存档 (存档点)', icon: 'history', run: async () => { if (!state.activeProject) return; const r = await api.snap_create(state.activeProject, ''); toast(r.ok === false ? r.error : '已存档', r.ok === false ? 'err' : 'ok'); } });
@@ -148,7 +150,7 @@ async function boot() {
   applyTheme(state.config.theme || 'dark');
   buildNav([
     { title: '', items: ['home', 'wizard', 'projects', 'parts', 'ai'] },
-    { title: '监视与除错', items: ['monitor', 'runtime', 'device', 'files', 'audio', 'debug', 'pins', 'toolbox', 'convert', 'diagnostics'] },
+    { title: '监视与除错', items: ['monitor', 'runtime', 'health', 'device', 'files', 'audio', 'debug', 'pins', 'toolbox', 'convert', 'diagnostics'] },
     { title: '设计与出货', items: ['power', 'production'] },
     { title: '环境', items: ['update'] },
     { title: '学习', items: ['learn', 'manual'] },
@@ -156,6 +158,7 @@ async function boot() {
   ]);
   initTaskbar();
   initSounds();
+  initHealthAlerts();
   bindTopbar();
   bindShortcuts();
   subscribe(() => renderTopbar());
@@ -185,3 +188,25 @@ async function boot() {
 }
 
 boot().catch((e) => { console.error(e); $('#splash').classList.add('hide'); toast(e.message, 'err', '启动失败'); });
+
+// 健康监看的全域提醒 (不论在哪一页)
+function initHealthAlerts() {
+  let unseen = 0;
+  const bump = () => { if (currentPage() !== 'health') setBadge('health', String(++unseen), 'err'); };
+  onRoute((id) => { if (id === 'health') unseen = 0; });
+  on('health.alert', (e) => {
+    if (e.kind === 'crash') { bump(); return; } // 当机已由监视器解码面板与音效处理
+    sound.play('warn');
+    toast(e.detail || e.line, 'err', e.title);
+    bump();
+  });
+  on('health.trigger', (d) => {
+    const a = d.actions || [];
+    if (a.includes('sound')) sound.play('warn');
+    if (a.includes('toast')) toast(d.line, 'warn', `触发：${d.trigger.name || d.trigger.pattern}`, 6000);
+    if (a.includes('pause') && !monitor.paused) document.querySelector('#mn-pause')?.click();
+    bump();
+  });
+  on('health.snapshot', (d) => toast(`已保存 ${d.file.split(/[\\/]/).pop()}`, 'info', '触发条件 log'));
+}
+

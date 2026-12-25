@@ -35,6 +35,11 @@ export default {
         <h5>源文件</h5><select class="input" id="dg-files" style="width:100%"></select>
         <h5>调用堆栈</h5><div id="dg-stack" class="muted small">—</div>
         <h5>局部变数</h5><div id="dg-locals" class="kv"><span class="muted">—</span></div>
+        <h5>监看运算式 <span class="muted small" style="font-weight:400">每次停下自动更新</span></h5>
+        <div class="row"><input class="input grow mono" id="dg-wexpr" placeholder="例如 g_count、cfg.rate"><button class="btn btn-sm" id="dg-wadd" title="加入监看">${icon('plus', 'sm')}</button></div>
+        <div id="dg-watches" class="small" style="margin-top:6px"></div>
+        <h5>资料断点 <span class="muted small" style="font-weight:400">谁改了这个变数？(最多 2 个)</span></h5>
+        <div id="dg-wps" class="small muted">在监看运算式旁按 ${icon('target', 'sm')} 设定</div>
         <h5>求值</h5><div class="row"><input class="input grow mono" id="dg-expr" placeholder="例如 count * 2"><button class="btn btn-sm" id="dg-eval">=</button></div><div id="dg-evalr" class="mono small" style="margin-top:6px"></div>
         <h5>断点</h5><div id="dg-bps" class="small muted">点源码左侧的空白处设定断点</div>
       </div>
@@ -59,6 +64,12 @@ export default {
     on('jtag.locals', (vs) => this.renderLocals(vs));
     on('jtag.source', (s) => { this.curLine = s.line; if (s.text != null) this.renderSource(s.file, s.text); else this.markLine(); });
     on('jtag.breakpoints', (bps) => this.renderBps(bps));
+    on('jtag.watchpoints', (wps) => this.renderWps(wps));
+    this.watches = JSON.parse(localStorage.getItem('cf.watches') || '[]');
+    const addW = () => { const v = $('#dg-wexpr', box).value.trim(); if (!v || this.watches.includes(v)) return; this.watches.push(v); $('#dg-wexpr', box).value = ''; this.saveWatches(); this.refreshWatches(); };
+    $('#dg-wadd', box).onclick = addW;
+    $('#dg-wexpr', box).onkeydown = (e) => { if (e.key === 'Enter') addW(); };
+    this.renderWatches({});
     const st = await api.jtag_status();
     $('#dg-iface', box).innerHTML = Object.entries(st.interfaces).map(([k, v]) => `<option value="${k}" ${k === (board().jtag || 'builtin') ? 'selected' : ''}>${esc(v)}</option>`).join('');
     this.notes = st.notes || {};
@@ -79,6 +90,41 @@ export default {
     const sel = $('#dg-files', this.box);
     sel.innerHTML = (files || []).map((f) => `<option value="${esc(f)}">${esc(f.split('/').slice(-2).join('/'))}</option>`).join('');
     if (!this.file && files?.length) { const main = files.find((f) => /main\.(c|cpp)$/.test(f)) || files[0]; sel.value = main; this.openFile(main); }
+  },
+
+  saveWatches() { localStorage.setItem('cf.watches', JSON.stringify(this.watches)); },
+  async refreshWatches() {
+    if (this.dbgState !== 'stopped') return this.renderWatches({});
+    const vals = {};
+    for (const w of this.watches) vals[w] = await api.jtag_eval(w);
+    this.renderWatches(vals);
+  },
+  renderWatches(vals) {
+    const el = $('#dg-watches', this.box);
+    if (!el) return;
+    el.innerHTML = this.watches.length ? this.watches.map((w, i) => {
+      const r = vals[w];
+      const v = !r ? '<span class="muted">—</span>' : r.ok ? `<span class="ok-t">${esc(r.value)}</span>` : `<span class="err-t">${esc(r.error || '?')}</span>`;
+      const changed = r && r.ok && this.lastVals && this.lastVals[w] !== undefined && this.lastVals[w] !== r.value;
+      return `<div class="row" style="gap:6px;padding:3px 0"><span class="mono grow" style="min-width:0;overflow:hidden;text-overflow:ellipsis" title="${esc(w)}">${esc(w)}</span>
+        <span class="mono" style="${changed ? 'background:var(--warn-soft);border-radius:4px;padding:0 4px' : ''}">${v}</span>
+        <button class="btn btn-ghost btn-icon btn-sm" data-wp="${i}" title="设为资料断点 (被写入时停下)">${icon('target', 'sm')}</button>
+        <button class="btn btn-ghost btn-icon btn-sm" data-wd="${i}" title="移除">${icon('x', 'sm')}</button></div>`;
+    }).join('') : '<span class="muted">加入变数后，每次断点或单步都会显示最新值，有变化的会标黄色。</span>';
+    if (Object.keys(vals).length) this.lastVals = Object.fromEntries(Object.entries(vals).filter(([, r]) => r.ok).map(([k, r]) => [k, r.value]));
+    $$('[data-wd]', el).forEach((b) => (b.onclick = () => { this.watches.splice(+b.dataset.wd, 1); this.saveWatches(); this.renderWatches(vals); }));
+    $$('[data-wp]', el).forEach((b) => (b.onclick = async () => {
+      const r = await api.jtag_watch_add(this.watches[+b.dataset.wp], 'write');
+      if (r.ok === false) toast(r.error, 'warn', '无法设定资料断点'); else toast('程序继续执行后，变数被写入时会自动停下', 'ok', '已设定资料断点');
+    }));
+  },
+  renderWps(wps) {
+    const el = $('#dg-wps', this.box);
+    if (!el) return;
+    el.classList.toggle('muted', !wps.length);
+    el.innerHTML = wps.length ? wps.map((w) => `<div class="row" style="gap:6px;padding:3px 0">${icon('target', 'sm')}<span class="mono grow">${esc(w.expr)}</span><span class="muted">${{ write: '写入', read: '读取', access: '存取' }[w.mode]}</span>
+      <button class="btn btn-ghost btn-icon btn-sm" data-wpd="${esc(w.number)}">${icon('x', 'sm')}</button></div>`).join('') : `在监看运算式旁按 ${icon('target', 'sm')} 设定`;
+    $$('[data-wpd]', el).forEach((b) => (b.onclick = () => api.jtag_watch_delete(b.dataset.wpd)));
   },
 
   renderNote() {
@@ -108,7 +154,7 @@ export default {
 
   setState(s) {
     this.dbgState = s.state;
-    const text = { idle: '未启动', starting: '启动中…', running: '执行中', stopped: `已暂停${s.reason ? ` (${{ 'breakpoint-hit': '断点', 'end-stepping-range': '单步', 'function-finished': '跳出', 'signal-received': '中断', reset: '重置' }[s.reason] || s.reason})` : ''}` }[s.state] || s.state;
+    const text = { idle: '未启动', starting: '启动中…', running: '执行中', stopped: `已暂停${s.reason ? ` (${{ 'breakpoint-hit': '断点', 'end-stepping-range': '单步', 'function-finished': '跳出', 'signal-received': '中断', reset: '重置', 'watchpoint-trigger': '资料断点', 'read-watchpoint-trigger': '资料断点 (读)', 'access-watchpoint-trigger': '资料断点' }[s.reason] || s.reason})` : ''}` }[s.state] || s.state;
     $('#dg-state', this.box).textContent = text;
     $('#dg-dot', this.box).className = `dot ${s.state === 'running' ? 'run' : s.state === 'stopped' ? 'warn' : s.state === 'starting' ? 'run' : ''}`;
     $('#dg-start', this.box).innerHTML = s.state === 'idle' ? `${icon('play', 'sm')}开始除错` : `${icon('stop', 'sm')}停止除错`;
@@ -116,6 +162,9 @@ export default {
     $$('[data-c]', this.box).forEach((b) => (b.disabled = s.state === 'idle' || s.state === 'starting' || (s.state === 'running' && b.dataset.c !== 'pause' && b.dataset.c !== 'reset')));
     if (s.state !== 'stopped') { this.curLine = null; this.markLine(); }
     if (s.frame && s.frame.file && s.frame.file !== this.file) this.openFile(s.frame.file);
+    if (s.state === 'stopped') setTimeout(() => this.refreshWatches(), 150);
+    if (s.watch && s.watch.expr) toast(s.watch.old != null ? `${s.watch.old} → ${s.watch.new}` : (s.watch.value ?? ''), 'warn', `资料断点：${s.watch.expr}`, 8000);
+    if (s.state === 'idle') this.renderWps([]);
   },
 
   async openFile(f) {
