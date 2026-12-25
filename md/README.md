@@ -22,6 +22,7 @@
 | 11 | [10-pitfalls.md](10-pitfalls.md) | 踩过的坑与规则 (一定要读) |
 | 12 | [11-history.md](11-history.md) | 开发历程：使用者需求与每次决策 |
 | 13 | [12-rebuild-guide.md](12-rebuild-guide.md) | **从零重建的步骤** |
+| 附录 | [13-original-plan.md](13-original-plan.md) | 专案开始时的规划原文 |
 
 ## 自动产生的参考 (直接从程序码萃取)
 

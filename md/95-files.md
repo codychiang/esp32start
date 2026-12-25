@@ -2,7 +2,7 @@
 
 # 档案清单
 
-版本控制中的档案共 265 个 (不含 .venv、esp-idf、.espressif、data、projects 等执行期资料夹)。
+版本控制中的档案共 276 个 (不含 .venv、esp-idf、.espressif、data、projects 等执行期资料夹)。
 
 ## (根目录)
 
@@ -101,6 +101,21 @@
 | `manual/16-board-convert.md` | 44 | 板子改造精灵 (DAPLink → 开发板) |
 | `manual/17-health.md` | 56 | 健康监看 |
 | `manual/18-network.md` | 33 | 网络工具 |
+
+## md
+
+| 档案 | 行数 | 说明 |
+|---|---|---|
+| `md/00-product.md` | 72 | 00 产品定位与功能清单 |
+| `md/01-architecture.md` | 104 | 01 程序架构 |
+| `md/02-environment.md` | 40 | 02 自管 Python 环境与启动 |
+| `md/90-api.md` | 346 | <!-- 本档由 tools/gen_md.py 自动产生，请勿手动修改 --> |
+| `md/91-events.md` | 54 | <!-- 本档由 tools/gen_md.py 自动产生，请勿手动修改 --> |
+| `md/92-config.md` | 90 | <!-- 本档由 tools/gen_md.py 自动产生，请勿手动修改 --> |
+| `md/93-pages.md` | 43 | <!-- 本档由 tools/gen_md.py 自动产生，请勿手动修改 --> |
+| `md/94-templates-parts.md` | 301 | <!-- 本档由 tools/gen_md.py 自动产生，请勿手动修改 --> |
+| `md/95-files.md` | 341 | <!-- 本档由 tools/gen_md.py 自动产生，请勿手动修改 --> |
+| `md/README.md` | 44 | ChipForge 项目纪录 (md/) |
 
 ## packaging
 
@@ -257,6 +272,7 @@
 
 | 档案 | 行数 | 说明 |
 |---|---|---|
+| `tools/gen_md.py` | 224 | 产生 md/ 中「自动产生」的参考文件 (直接从程序码萃取，不会与程序码脱节). |
 | `tools/make_icon.py` | 76 | 用 Edge (DevTools) 把 ui/assets/logo.svg 转成多尺寸 .ico (开发/发行用). |
 | `tools/voice_server.py` | 135 | ChipForge 语音伺服器 (搭配 ai_voice_client 模板). |
 
