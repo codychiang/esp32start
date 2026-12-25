@@ -173,6 +173,10 @@ static void handle(char *line)
     fflush(stdout);
 }
 
+/* 让 cf_telemetry 知道 stdin 由档案管理元件负责读取 */
+const int cf_fileshell_present = 1;
+extern void cf_telemetry_handle_line(const char *args) __attribute__((weak));
+
 static void task(void *arg)
 {
     static char line[LINE_MAX_LEN];
@@ -184,6 +188,7 @@ static void task(void *arg)
         if (ch == '\n') {
             line[len] = 0;
             if (len > 5 && !strncmp(line, "CFFS ", 5)) handle(line + 5);
+            else if (len > 5 && !strncmp(line, "CFRD ", 5) && cf_telemetry_handle_line) cf_telemetry_handle_line(line + 5);
             len = 0;
         } else if (len < LINE_MAX_LEN - 1) {
             line[len++] = (char)ch;

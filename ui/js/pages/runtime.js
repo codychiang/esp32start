@@ -1,12 +1,15 @@
 import { api } from '../api.js';
 import { on } from '../bus.js';
 import { icon, emptyArt } from '../icons.js';
-import { $, esc, toast, fmtBytes } from '../ui.js';
+import { $, $$, esc, toast, fmtBytes } from '../ui.js';
 import { state } from '../state.js';
 import { openMonitor, mon } from './monitor.js';
 import { askAI } from './ai.js';
 
 const STATE = ['执行中', '就绪', '阻塞', '暂停', '已删除'];
+// 健康监看事件在内存曲线上的标记颜色
+const MARK = { boot: '#4ea1ff', crash: '#ff5c5c', wdt: '#ff5c5c', brownout: '#ff5c5c', bootloop: '#ff5c5c', wifi_down: '#f5b942', trigger: '#b48cff' };
+const MARK_LABEL = { boot: '开机', crash: '当机', wdt: '看门狗', brownout: '掉电', bootloop: '循环', wifi_down: '断线', trigger: '触发' };
 
 export default {
   id: 'runtime',
@@ -24,10 +27,21 @@ export default {
       askAI({ kind: 'text', data: {} }, `这是我的 ESP32 目前的执行状态，请帮我找出内存泄漏、堆栈太小或 CPU 占用过高的任务，并建议怎么调整：\n可用内存 ${l.heap} bytes (最低 ${l.heap_min})，内部 ${l.heap_int}，PSRAM ${l.psram}，最大连续区块 ${l.largest}。\n${this.leakText || ''}\n任务：\n${(l.tasks || []).map((t) => `- ${t.n}: 优先级 ${t.p}, CPU ${t.cpu}%, 堆栈剩余 ${t.s} bytes, 状态 ${STATE[t.st] || t.st}`).join('\n')}`);
     };
     on('telemetry', (d) => this.onData(d));
+    this.events = [];
+    api.health_snapshot().then((s) => { this.events = (s.events || []).filter((e) => MARK[e.kind]); });
+    on('health.event', (e) => { if (MARK[e.kind]) { this.events.push(e); if (this.events.length > 300) this.events.shift(); } });
+    on('live.values', (vs) => { this.liveVals = vs; this.renderLive(); });
+    on('live.status', (s) => { const el = $('#lv-status', this.box); if (el) el.innerHTML = s.ok ? '' : `<span class="warn-t">${icon('alert', 'sm')} ${esc(s.message)}</span>`; });
     document.addEventListener('cf:monitor', () => this.syncBtn());
   },
   async show() {
     this.syncBtn();
+    if (!this.liveLoaded && state.activeProject) {
+      this.liveLoaded = true;
+      const l = await api.live_list();
+      if (!l.length) { const r = await api.live_restore(state.activeProject); if (r.errors?.length) toast(r.errors.join('\n'), 'warn', '部分即时变数无法还原'); }
+      this.liveVals = await api.live_list(); this.renderLive();
+    }
     if (!this.last) { const l = await api.telemetry_last(); if (l && l.heap) this.onData(l); else this.renderEmpty(); }
   },
   syncBtn() {
@@ -58,7 +72,36 @@ export default {
     $('#rt-body', this.box).innerHTML = `<div class="grid c4" id="rt-cards"></div>
       <div class="split" style="margin-top:16px"><div class="card"><h3>${icon('chart')}可用内存趋势<span class="grow"></span><span class="small muted" id="rt-leak"></span></h3><canvas id="rt-chart" style="width:100%;height:220px;display:block"></canvas></div>
       <div class="card"><h3>${icon('gauge')}CPU 使用率</h3><div id="rt-cpu"></div></div></div>
+      <div class="card" style="margin-top:16px"><h3>${icon('target')}即时变数 <span class="muted small" style="font-weight:400">不用暂停程序，直接读全域 / static 变数</span><span class="grow"></span>
+        <select class="input" id="lv-per" style="width:110px;height:30px">${[0.2, 0.5, 1, 2].map((s) => `<option value="${s}" ${s === 0.5 ? 'selected' : ''}>每 ${s} 秒</option>`).join('')}</select></h3>
+        <div class="row"><input class="input grow mono" id="lv-expr" placeholder="变数名称，例如 g_count、cfg.rate、buf[3]"><button class="btn" id="lv-add">${icon('plus', 'sm')}加入</button></div>
+        <div id="lv-status" class="small" style="margin-top:6px"></div><div id="lv-list" style="margin-top:8px"></div></div>
       <div class="card" style="margin-top:16px"><h3>${icon('layers')}任务</h3><div id="rt-tasks"></div></div>`;
+    const add = async () => {
+      const e = $('#lv-expr', this.box).value.trim();
+      if (!e || !state.activeProject) return;
+      $('#lv-add', this.box).disabled = true;
+      const r = await api.live_add(state.activeProject, e);
+      $('#lv-add', this.box).disabled = false;
+      if (r.ok === false) return toast(r.error, 'warn', '无法加入');
+      $('#lv-expr', this.box).value = '';
+      this.liveVals = await api.live_list(); this.renderLive();
+    };
+    $('#lv-add', this.box).onclick = add;
+    $('#lv-expr', this.box).onkeydown = (ev) => { if (ev.key === 'Enter') add(); };
+    $('#lv-per', this.box).onchange = (ev) => api.live_period(+ev.target.value);
+    this.renderLive();
+  },
+  renderLive() {
+    const el = $('#lv-list', this.box);
+    if (!el) return;
+    const vs = this.liveVals || [];
+    if (!vs.length) { el.innerHTML = '<div class="muted small">加入变数后会持续显示最新值；数字型别会画出小曲线。需要「系统监控」元件 (更新到最新版)。局部变数请用 JTAG。</div>'; return; }
+    el.innerHTML = `<table class="tbl small"><tr><th>变数</th><th>型别</th><th>位址</th><th>目前值</th><th style="width:160px">趋势</th><th></th></tr>${vs.map((v) => `<tr>
+      <td class="mono"><b>${esc(v.expr)}</b></td><td class="muted mono">${esc(v.type)}${v.full_size > v.size ? ` (只读前 ${v.size} B)` : ''}</td><td class="muted mono">0x${v.addr.toString(16)}</td>
+      <td class="mono">${v.error ? `<span class="err-t">${esc(v.error)}</span>` : v.value == null ? '<span class="muted">等待中…</span>' : `<b>${esc(v.value)}</b>`}</td>
+      <td>${v.hist && v.hist.length > 1 ? spark(v.hist) : ''}</td><td><button class="btn btn-ghost btn-icon btn-sm" data-lvx="${v.id}">${icon('x', 'sm')}</button></td></tr>`).join('')}</table>`;
+    $$('[data-lvx]', el).forEach((b) => (b.onclick = async () => { await api.live_remove(b.dataset.lvx); this.liveVals = await api.live_list(); this.renderLive(); }));
   },
   render() {
     const d = this.last;
@@ -69,7 +112,10 @@ export default {
       card('clock', 'ok', '执行时间', `${Math.floor(up / 3600)}:${String(Math.floor(up / 60) % 60).padStart(2, '0')}:${String(up % 60).padStart(2, '0')}`, '自上次开机') +
       card('layers', lowHeap ? 'warn' : 'ok', '可用内存', fmtBytes(d.heap), `历史最低 ${fmtBytes(d.heap_min)}${lowHeap ? ' ⚠' : ''}`) +
       card('chip', '', '内部 RAM', fmtBytes(d.heap_int), `最大连续区块 ${fmtBytes(d.largest)}`) +
-      card('package', '', 'PSRAM', d.psram ? fmtBytes(d.psram) : '无', d.psram ? '外部内存可用' : '未启用或没有 PSRAM');
+      card('package', '', 'PSRAM', d.psram ? fmtBytes(d.psram) : '无', d.psram ? '外部内存可用' : '未启用或没有 PSRAM') +
+      ('wifi' in d ? card('wifi', !d.wifi ? 'warn' : d.wifi.rssi > -67 ? 'ok' : d.wifi.rssi > -80 ? 'warn' : 'err', 'Wi-Fi 讯号',
+        d.wifi ? `${d.wifi.rssi} dBm` : '未连线', d.wifi ? `${esc(d.wifi.ssid)} · 频道 ${d.wifi.ch} · ${d.wifi.rssi > -67 ? '良好' : d.wifi.rssi > -80 ? '偏弱' : '很差，容易断线'}` : '没有连上 AP') : '');
+    $('#rt-cards', this.box).style.gridTemplateColumns = 'wifi' in d ? 'repeat(5, minmax(0, 1fr))' : '';
     // 内存泄漏侦测: 最近 2 分钟的线性回归斜率
     const recent = this.hist.filter((h) => h.t > this.hist[this.hist.length - 1].t - 120);
     this.leakText = '';
@@ -113,5 +159,22 @@ export default {
     g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(sx(i), sy(p.heap)) : g.moveTo(sx(i), sy(p.heap))));
     g.strokeStyle = '#ff9a3d'; g.lineWidth = 2 * devicePixelRatio; g.stroke();
     g.lineTo(sx(pts.length - 1), H - B); g.lineTo(sx(0), H - B); g.fillStyle = grad; g.fill();
+    // 健康监看事件标记 (开机、当机、断线…)
+    const t0 = pts[0].t, t1 = pts[pts.length - 1].t;
+    g.setLineDash([4 * devicePixelRatio, 4 * devicePixelRatio]); g.lineWidth = 1 * devicePixelRatio;
+    for (const e of this.events || []) {
+      if (e.t < t0 || e.t > t1 || t1 <= t0) continue;
+      const x = L + ((e.t - t0) / (t1 - t0)) * (W - L - 8);
+      g.strokeStyle = MARK[e.kind]; g.beginPath(); g.moveTo(x, 8); g.lineTo(x, H - B); g.stroke();
+      g.fillStyle = MARK[e.kind]; g.fillText(MARK_LABEL[e.kind], x + 3, 18 * devicePixelRatio);
+    }
+    g.setLineDash([]);
   },
 };
+
+function spark(vals) {
+  const w = 150, h = 28, lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
+  const pts = vals.map((v, i) => `${((i / (vals.length - 1)) * w).toFixed(1)},${(h - 2 - ((v - lo) / span) * (h - 4)).toFixed(1)}`).join(' ');
+  return `<svg width="${w}" height="${h}" style="display:block"><polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="1.5"/></svg>`;
+}
+

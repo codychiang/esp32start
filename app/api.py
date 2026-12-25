@@ -44,6 +44,7 @@ from .core import (
 )
 from .core.health import health
 from .core.jtag_debug import debugger, list_sources, read_source
+from .core.livewatch import live
 from .core.runner import history_list, tasks
 from .core.serial_monitor import monitor
 
@@ -481,6 +482,27 @@ class Api:
     @safe
     def health_triggers_save(self, triggers: list):
         return health.save_triggers(triggers)
+
+    # ================================================================ 即时变数
+    @safe
+    def live_add(self, name: str, expr: str):
+        return live.add(name, expr)
+
+    @safe
+    def live_remove(self, var_id: str):
+        live.remove(var_id)
+
+    @safe
+    def live_list(self):
+        return live.list()
+
+    @safe
+    def live_restore(self, name: str):
+        return live.restore(name)
+
+    @safe
+    def live_period(self, sec: float):
+        live.set_period(sec)
 
     # ================================================================ USB 驱动
     @safe

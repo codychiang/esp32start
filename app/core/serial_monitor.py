@@ -176,17 +176,21 @@ class SerialMonitor:
             if self._tm_shown:  # 这一行已开始显示, 剩下的照常显示
                 out.append(seg)
                 self._tm_shown = not complete
-            elif seg.startswith(("CFTM ", "CFFS ")):
+            elif seg.startswith(("CFTM ", "CFFS ", "CFRD ")):
                 if complete:
                     if seg.startswith("CFTM "):
                         self._telemetry(seg[5:].strip())
+                    elif seg.startswith("CFRD "):
+                        from .livewatch import live
+
+                        live.on_reply(seg[5:])
                     else:
                         from .fileshell import shell
 
                         shell.handle_line(seg[5:].strip())
                 elif len(seg) < 64000:
                     self._tm_hold = seg  # 等这一行收完整
-            elif not complete and any(p[: len(seg)] == seg for p in ("CFTM ", "CFFS ")):
+            elif not complete and any(p[: len(seg)] == seg for p in ("CFTM ", "CFFS ", "CFRD ")):
                 self._tm_hold = seg  # 可能是 CFTM / CFFS 的开头, 先保留
             else:
                 out.append(seg)

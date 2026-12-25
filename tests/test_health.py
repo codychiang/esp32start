@@ -37,3 +37,17 @@ def test_health_feed(monkeypatch, tmp_path):
     assert ip["detail"] == "192.168.1.50"
     f = h.report()
     assert f.exists() and "有异常" in f.read_text("utf-8")
+
+
+def test_livewatch_decode():
+    import struct
+
+    from app.core.livewatch import decode_value, parse_type
+
+    t = parse_type("enum {A = 5, B, C = 10}", 4)
+    assert decode_value(t, struct.pack("<i", 6))[0] == "B (6)"
+    assert decode_value(parse_type("volatile float", 4), struct.pack("<f", 2.5)) == ("2.5", 2.5)
+    assert decode_value(parse_type("char [8]", 8), b"hi\0zzzzz")[0] == '"hi"'
+    assert decode_value(parse_type("_Bool [2]", 2), b"\x01\x00")[0] == "[true, false]"
+    assert parse_type("struct {\n    int a;", 4)["kind"] == "raw"
+    assert decode_value(parse_type("int *", 4), struct.pack("<I", 0x3FC80000))[0] == "0x3fc80000"
